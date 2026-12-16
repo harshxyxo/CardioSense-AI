@@ -1,0 +1,26 @@
+[
+  {
+    "id": "DDI-001",
+    "drug_a_pattern": "ketoconazole|itraconazole|clarithromycin|ritonavir|voriconazole",
+    "drug_b_pattern": "dofetilide|terfenadine|cisapride|pimozide|amiodarone|haloperidol",
+    "severity": "HIGH",
+    "mechanism": "CYP3A4 inhibition increases plasma exposure of QT-prolonging substrate.",
+    "source": "FDA Drug Development and Drug Interactions: Table of Substrates, Inhibitors and Inducers (2023)"
+  },
+  {
+    "id": "DDI-002",
+    "drug_a_pattern": "fluoxetine|paroxetine|bupropion|quinidine",
+    "drug_b_pattern": "thioridazine|metoprolol|tramadol|amitriptyline",
+    "severity": "MODERATE",
+    "mechanism": "CYP2D6 inhibition elevates serum concentration of co-administered substrate.",
+    "source": "FDA Drug Development and Drug Interactions: Table of Substrates, Inhibitors and Inducers (2023)"
+  },
+  {
+    "id": "DDI-003",
+    "drug_a_pattern": "amiodarone|sotalol|dofetilide|quinidine|procainamide",
+    "drug_b_pattern": "erythromycin|moxifloxacin|ondansetron|haloperidol|chloroquine",
+    "severity": "HIGH",
+    "mechanism": "Additive hERG (IKr) potassium channel blockade and QT interval prolongation.",
+    "source": "CredibleMeds QTdrugs List (AZCERT, 2024)"
+  }
+]

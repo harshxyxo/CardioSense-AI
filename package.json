@@ -1,0 +1,19 @@
+{
+  "name": "cardiosense-ai",
+  "version": "1.0.0",
+  "description": "Transformer-based drug cardiac toxicity prediction platform.",
+  "scripts": {
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && uvicorn main:app --reload --port 8000",
+    "install:all": "cd frontend && npm install",
+    "setup:backend": "cd backend && pip install -r requirements.txt"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.10",
+    "tailwindcss": "^3.4.19"
+  }
+}

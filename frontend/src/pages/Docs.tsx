@@ -1,0 +1,11 @@
+import React,{useEffect,useState} from 'react';
+import apiClient from '../api/client';
+export default function Docs(){const [stats,setStats]=useState<any>(null);const [perf,setPerf]=useState<any>(null);useEffect(()=>{apiClient.get('/api/dataset/stats').then(r=>setStats(r.data));apiClient.get('/api/models/performance?split=test').then(r=>setPerf(r.data));},[]);const email=import.meta.env.VITE_SUPPORT_EMAIL as string|undefined;return <article style={{maxWidth:1000,margin:'32px auto',padding:'0 32px',color:'#bacac2',lineHeight:1.65}}>
+<h1 style={{color:'#fff'}}>Documentation</h1>
+<h2>Datasets</h2><p>{stats?`Total ${stats.total?.toLocaleString()} compounds; ${stats.toxic?.toLocaleString()} toxic and ${stats.safe?.toLocaleString()} safe. Sources: hERG_central (${stats.per_source?.hERG_central?.toLocaleString()}) and hERG_Karim (${stats.per_source?.hERG_Karim?.toLocaleString()}); ChEMBL CHEMBL240 is used for IC50 only.`:'Loading dataset statistics...'}</p>
+<h2>Split method</h2><p>Scaffold split: training, validation, and test partitions separate molecular scaffolds to reduce overfitting.</p>
+<h2>Models and test metrics</h2>{perf&&Object.entries(perf.models||{}).map(([name,v]:any)=><p key={name}><b style={{color:'#fff',textTransform:'capitalize'}}>{name}</b>: {v.status==='trained'?`accuracy ${v.metrics?.accuracy?.toFixed(4)}, ROC-AUC ${v.metrics?.roc_auc?.toFixed(4)}, F1 ${v.metrics?.f1?.toFixed(4)}, precision ${v.metrics?.precision?.toFixed(4)}, recall ${v.metrics?.recall?.toFixed(4)}`:'Not trained yet'}</p>)}
+<h2>Limitations</h2><p>QT output is categorical and not a millisecond estimate. Safety margin is available only for cited drugs with curated free Cmax. Interaction estimates are rule-assisted. SMOTE is applied only to the training split and safe is the minority class in the reported training distribution.</p>
+<h2>Run locally</h2><pre style={{background:'#161b2b',padding:16,borderRadius:8}}>cd backend{"\n"}python -m uvicorn main:app --reload{"\n\n"}cd frontend{"\n"}npm install{"\n"}npm run dev</pre>
+<section id="support"><h2>Support</h2>{email?<p><a style={{color:'#00d4aa'}} href={`mailto:${email}`}>{email}</a></p>:<p>No support email configured.</p>}</section>
+</article>}

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CardioSense AI - Molecular Library</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "surface-dim": "#0e1322",
+                        "on-error-container": "#ffdad6",
+                        "background": "#0e1322",
+                        "on-background": "#dee1f7",
+                        "inverse-surface": "#dee1f7",
+                        "surface-variant": "#2f3445",
+                        "error-container": "#93000a",
+                        "on-secondary": "#00382b",
+                        "tertiary-container": "#ffa858",
+                        "surface-container-low": "#161b2b",
+                        "on-surface-variant": "#bacac2",
+                        "on-error": "#690005",
+                        "surface-container-high": "#25293a",
+                        "tertiary": "#ffcea6",
+                        "outline": "#85948d",
+                        "inverse-on-surface": "#2b3040",
+                        "primary-container": "#00d4aa",
+                        "surface-bright": "#343949",
+                        "on-primary-fixed-variant": "#00513f",
+                        "primary": "#46f1c5",
+                        "tertiary-fixed": "#ffdcc1",
+                        "on-tertiary-fixed": "#2e1500",
+                        "on-secondary-fixed": "#002118",
+                        "surface-container-highest": "#2f3445",
+                        "error": "#ffb4ab",
+                        "surface-container-lowest": "#090e1c",
+                        "secondary-container": "#155040",
+                        "on-surface": "#dee1f7",
+                        "on-tertiary-container": "#733e00",
+                        "inverse-primary": "#006b55",
+                        "surface": "#0e1322",
+                        "tertiary-fixed-dim": "#ffb77a",
+                        "surface-tint": "#28dfb5",
+                        "primary-fixed-dim": "#28dfb5",
+                        "surface-container": "#1a1f2f",
+                        "secondary-fixed": "#b5efd9",
+                        "primary-fixed": "#55fcd0",
+                        "outline-variant": "#3b4a44",
+                        "on-tertiary-fixed-variant": "#6c3a00",
+                        "on-primary-fixed": "#002118",
+                        "on-primary-container": "#005643",
+                        "secondary": "#99d2bd",
+                        "on-primary": "#00382b",
+                        "on-secondary-fixed-variant": "#155040",
+                        "on-tertiary": "#4c2700",
+                        "on-secondary-container": "#88c1ac",
+                        "secondary-fixed-dim": "#99d2bd"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    fontFamily: {
+                        "headline": ["Manrope", "sans-serif"],
+                        "body": ["Inter", "sans-serif"],
+                        "label": ["Inter", "sans-serif"]
+                    },
+                    backgroundImage: {
+                        'micro-grid': "url('data:image/svg+xml;utf8,<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0H24V24H0V0Z\" fill=\"none\"/><path d=\"M23.5 0v24M0 23.5h24\" stroke=\"%233b4a44\" stroke-opacity=\"0.05\" stroke-width=\"1\"/></svg>')"
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, h4, h5, h6, .font-headline { font-family: 'Manrope', sans-serif; }
+        
+        .glass-panel {
+            background-color: rgba(22, 27, 43, 0.7);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(133, 148, 141, 0.2);
+            border-left: 1px solid rgba(133, 148, 141, 0.2);
+        }
+
+        .primary-glow {
+            box-shadow: 0px 20px 40px rgba(40, 223, 181, 0.08);
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #46f1c5 0%, #00d4aa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface h-screen overflow-hidden flex flex-col antialiased">
+<!-- TopNavBar -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-[#0e1322]/80 backdrop-blur-xl text-[#46f1c5] font-manrope tracking-tighter bg-gradient-to-b from-[#161b2b] to-transparent shadow-[0px_20px_40px_rgba(40,223,181,0.05)]">
+<div class="flex items-center gap-8">
+<div class="text-2xl font-bold tracking-tight text-white">CardioSense AI</div>
+<div class="hidden md:flex gap-6 items-center pt-1">
+<a class="text-slate-400 hover:text-white transition-colors hover:bg-white/5 transition-all px-3 py-2 rounded-md" href="#">Dashboard</a>
+<a class="text-[#46f1c5] border-b-2 border-[#46f1c5] pb-1 hover:bg-white/5 transition-all px-3 py-2 rounded-md" href="#">Molecular Library</a>
+<a class="text-slate-400 hover:text-white transition-colors hover:bg-white/5 transition-all px-3 py-2 rounded-md" href="#">Simulations</a>
+<a class="text-slate-400 hover:text-white transition-colors hover:bg-white/5 transition-all px-3 py-2 rounded-md" href="#">Lab Reports</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-slate-400 hover:text-white transition-colors hover:bg-white/5 transition-all p-2 rounded-full scale-95 duration-200">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-slate-400 hover:text-white transition-colors hover:bg-white/5 transition-all p-2 rounded-full scale-95 duration-200">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<img alt="Researcher Profile" class="w-8 h-8 rounded-full border border-outline-variant/30" data-alt="Close up professional headshot of a clinical researcher in subtle blue lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCzIbO13lqaofzsjyB_iLgd132TH1tG0BnJhKtf-CZqMJdubieNGZMS5RTm_PeIW1KPUP9BoscbbNX3cptprOPE6nVFW-jqMQCE2jeWOUAaijipve9_RAaiLrASzFYxKLXjS8CHee9PGvOMZVw39WS7cLgUF3En46L81my9DcZ4rd1mNmwbsDsyNLqYt2s7y4YZllLYy7DNe4N8s2tEAemgT21zQbr9ti9GzwMxVIr_H5XFt5iWzf8oc_jsmgyju8RyddAwOsxVrGtX"/>
+</div>
+</nav>
+<!-- SideNavBar & Main Content Wrapper -->
+<div class="flex h-full pt-16">
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-16 h-[calc(100vh-64px)] z-40 flex flex-col w-64 border-r border-[#3b4a44]/15 bg-[#0e1322] text-[#00d4aa] font-inter text-sm antialiased">
+<div class="p-6 bg-[#161b2b]">
+<div class="flex items-center gap-3 mb-2">
+<img alt="Project Alpha" class="w-10 h-10 rounded-lg" data-alt="Abstract geometric logo representing chemical structures in teal and navy" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAdocx31vjh-Dl7rBAgcRMymfpQ7gPZbMsNFosI1ZOuKV_p5wXpw95vk92U66v-3AftBo2xFXZYJ3Sqr8CPGgC0HJs-qeELX3Lx8UU_A7QGOotTPUDBkeNYm40nwUIjVnWIXpn9wshK4x4X9coERLL5zlO_0Ll8RELm-zi68Y0UblTQOg0NpI8H64aY5T5RhHkpa6tpAW350lctD1e7jDYa7G7X82ec3x7QHNWUVIg-iVVJqU6a7oKkBw7Q7In8wqafqrEy9zoOinPD"/>
+<div>
+<h2 class="font-manrope font-extrabold text-[#46f1c5] text-lg">Project Alpha</h2>
+<p class="text-slate-500 text-xs">Cardiac Toxicity Scan</p>
+</div>
+</div>
+<button class="w-full mt-4 bg-gradient-to-br from-primary to-primary-container text-on-primary py-2 rounded-lg font-semibold hover:opacity-90 transition-opacity flex justify-center items-center gap-2 shadow-[0px_10px_20px_rgba(70,241,197,0.15)]">
+<span class="material-symbols-outlined text-sm">add</span> New Analysis
+                </button>
+</div>
+<nav class="flex-1 py-4 flex flex-col gap-1 overflow-y-auto">
+<a class="text-slate-500 py-3 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3" href="#">
+<span class="material-symbols-outlined">science</span> Workspace
+                </a>
+<a class="bg-gradient-to-r from-[#46f1c5]/10 to-transparent text-[#46f1c5] border-l-4 border-[#46f1c5] py-3 px-4 flex items-center gap-3 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">hub</span> Atomic Map
+                </a>
+<a class="text-slate-500 py-3 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3" href="#">
+<span class="material-symbols-outlined">warning</span> Toxicity Profile
+                </a>
+<a class="text-slate-500 py-3 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3" href="#">
+<span class="material-symbols-outlined">history</span> Structure History
+                </a>
+<a class="text-slate-500 py-3 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3" href="#">
+<span class="material-symbols-outlined">ios_share</span> Export
+                </a>
+</nav>
+<div class="p-4 border-t border-[#3b4a44]/15 mt-auto bg-[#161b2b]">
+<a class="text-slate-500 py-2 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3 rounded-md" href="#">
+<span class="material-symbols-outlined text-sm">help</span> Support
+                </a>
+<a class="text-slate-500 py-2 px-4 hover:text-slate-200 hover:bg-[#25293a]/50 transition-all duration-300 ease-in-out flex items-center gap-3 rounded-md" href="#">
+<span class="material-symbols-outlined text-sm">menu_book</span> Documentation
+                </a>
+</div>
+</aside>
+<!-- Canvas Area -->
+<main class="ml-64 flex-1 relative bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&amp;w=2564&amp;auto=format&amp;fit=crop')] bg-cover bg-center flex items-center justify-center overflow-hidden" data-alt="Abstract dark background resembling deep space or a microscopic environment with subtle teal nebulous glows and a faint technical grid overlay">
+<!-- Micro-grid overlay -->
+<div class="absolute inset-0 bg-micro-grid opacity-30 mix-blend-overlay"></div>
+<!-- Radial gradient vignette -->
+<div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-surface-container-lowest/80 to-surface-container-lowest"></div>
+<!-- The 3D Molecular Model (Simulated Visual) -->
+<div class="relative z-10 w-[600px] h-[600px] flex items-center justify-center">
+<!-- Central structure representing the molecule -->
+<div class="absolute w-64 h-64 border border-outline-variant/30 rounded-full flex items-center justify-center animate-[spin_60s_linear_infinite]">
+<div class="w-32 h-32 border border-primary/20 rounded-full animate-[spin_40s_linear_infinite_reverse]"></div>
+</div>
+<!-- Simulated Atoms -->
+<div class="absolute top-1/4 left-1/4 w-8 h-8 rounded-full bg-slate-400 shadow-[0_0_15px_rgba(148,163,184,0.5)] z-20 flex items-center justify-center text-[10px] font-bold text-surface-dim">C</div>
+<div class="absolute top-1/2 left-1/3 w-10 h-10 rounded-full bg-slate-400 shadow-[0_0_20px_rgba(148,163,184,0.6)] z-20 flex items-center justify-center text-xs font-bold text-surface-dim">C</div>
+<div class="absolute bottom-1/3 right-1/4 w-6 h-6 rounded-full bg-red-500 shadow-[0_0_25px_rgba(239,68,68,0.8)] z-20 flex items-center justify-center text-[10px] font-bold text-white">O</div>
+<div class="absolute top-1/3 right-1/3 w-8 h-8 rounded-full bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] z-20 flex items-center justify-center text-[10px] font-bold text-white">N</div>
+<!-- Highlighted Toxic Node -->
+<div class="absolute bottom-1/4 left-1/2 w-12 h-12 rounded-full bg-primary-container shadow-[0_0_40px_rgba(0,212,170,0.9)] z-30 flex items-center justify-center text-sm font-bold text-on-primary border-2 border-primary">
+<span class="absolute -top-6 text-xs text-primary font-mono bg-surface-container-highest px-2 py-1 rounded border border-outline-variant/30">Toxic Hotspot</span>
+                    C
+                </div>
+<!-- Connecting lines (Simulated) -->
+<svg class="absolute inset-0 w-full h-full z-10" style="pointer-events: none;">
+<line stroke="#3b4a44" stroke-width="2" x1="25%" x2="33%" y1="25%" y2="50%"></line>
+<line class="opacity-70" stroke="#00d4aa" stroke-dasharray="4" stroke-width="3" x1="33%" x2="50%" y1="50%" y2="75%"></line>
+<line stroke="#3b4a44" stroke-width="2" x1="33%" x2="66%" y1="50%" y2="33%"></line>
+<line stroke="#3b4a44" stroke-width="2" x1="66%" x2="75%" y1="33%" y2="66%"></line>
+</svg>
+</div>
+<!-- Left Panel: Molecular Properties -->
+<div class="absolute left-8 top-1/2 -translate-y-1/2 w-80 glass-panel rounded-xl p-6 z-40 primary-glow">
+<h3 class="font-headline text-lg text-primary tracking-tight mb-6 flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">science</span> Molecular Properties
+                </h3>
+<div class="space-y-4">
+<div class="group border-b border-outline-variant/20 pb-3">
+<p class="text-xs text-slate-400 font-medium mb-1 uppercase tracking-wider">Formula</p>
+<p class="font-headline text-xl text-white group-hover:text-primary transition-colors">C₁₂H₁₆N₂O₃</p>
+</div>
+<div class="group border-b border-outline-variant/20 pb-3">
+<p class="text-xs text-slate-400 font-medium mb-1 uppercase tracking-wider">Molecular Weight</p>
+<p class="font-headline text-xl text-white group-hover:text-primary transition-colors">236.27 <span class="text-sm text-slate-500 font-body">g/mol</span></p>
+</div>
+<div class="group border-b border-outline-variant/20 pb-3">
+<p class="text-xs text-slate-400 font-medium mb-1 uppercase tracking-wider">LogP</p>
+<div class="flex items-end gap-3">
+<p class="font-headline text-xl text-white group-hover:text-primary transition-colors">2.45</p>
+<div class="h-2 w-24 bg-surface-container-lowest rounded-full mb-1.5 overflow-hidden border border-outline-variant/30">
+<div class="h-full bg-primary w-[60%]"></div>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2">
+<div class="bg-surface-container-highest/50 p-3 rounded-lg border border-outline-variant/10">
+<p class="text-[10px] text-slate-400 uppercase tracking-wider mb-1">H-Bond Donors</p>
+<p class="font-headline text-2xl text-white">2</p>
+</div>
+<div class="bg-surface-container-highest/50 p-3 rounded-lg border border-outline-variant/10">
+<p class="text-[10px] text-slate-400 uppercase tracking-wider mb-1">H-Bond Acceptors</p>
+<p class="font-headline text-2xl text-white">4</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Panel: Visualization Controls -->
+<div class="absolute right-8 top-1/2 -translate-y-1/2 w-72 glass-panel rounded-xl p-6 z-40 primary-glow">
+<h3 class="font-headline text-lg text-primary tracking-tight mb-6 flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">settings_suggest</span> Visualization
+                </h3>
+<div class="space-y-6">
+<!-- View Controls -->
+<div>
+<p class="text-xs text-slate-400 font-medium mb-3 uppercase tracking-wider">Camera Control</p>
+<div class="flex gap-2">
+<button class="flex-1 bg-surface-container-highest hover:bg-surface-bright border border-outline-variant/30 py-2 rounded-lg text-sm text-white transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-sm">360</span> Rotate
+                            </button>
+<button class="w-12 bg-surface-container-highest hover:bg-surface-bright border border-outline-variant/30 py-2 rounded-lg text-sm text-white transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">zoom_in</span>
+</button>
+<button class="w-12 bg-surface-container-highest hover:bg-surface-bright border border-outline-variant/30 py-2 rounded-lg text-sm text-white transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">zoom_out</span>
+</button>
+</div>
+</div>
+<!-- Style Toggle -->
+<div>
+<p class="text-xs text-slate-400 font-medium mb-3 uppercase tracking-wider">Render Style</p>
+<div class="flex flex-col gap-2">
+<label class="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-surface-container-highest/50 transition-colors">
+<div class="w-4 h-4 rounded-full border border-primary flex items-center justify-center">
+<div class="w-2 h-2 bg-primary rounded-full"></div>
+</div>
+<span class="text-sm text-white font-medium">Ball-and-Stick</span>
+</label>
+<label class="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-surface-container-highest/50 transition-colors">
+<div class="w-4 h-4 rounded-full border border-outline-variant flex items-center justify-center"></div>
+<span class="text-sm text-slate-400">Space-fill</span>
+</label>
+<label class="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-surface-container-highest/50 transition-colors">
+<div class="w-4 h-4 rounded-full border border-outline-variant flex items-center justify-center"></div>
+<span class="text-sm text-slate-400">Wireframe</span>
+</label>
+</div>
+</div>
+<!-- Color Mode -->
+<div>
+<p class="text-xs text-slate-400 font-medium mb-3 uppercase tracking-wider">Color Mapping</p>
+<div class="bg-surface-container-lowest p-1 rounded-lg flex border border-outline-variant/20">
+<button class="flex-1 py-1.5 text-xs font-medium text-slate-400 rounded-md hover:text-white transition-colors">Element</button>
+<button class="flex-1 py-1.5 text-xs font-medium bg-surface-container-highest text-primary shadow-sm rounded-md border border-outline-variant/30">Attention</button>
+<button class="flex-1 py-1.5 text-xs font-medium text-slate-400 rounded-md hover:text-white transition-colors">Charge</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Toxicity Legend -->
+<div class="absolute bottom-8 left-1/2 -translate-x-1/2 glass-panel px-8 py-4 rounded-full z-40 flex items-center gap-6 border border-outline-variant/20 shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+<span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Toxicity Attention</span>
+<div class="flex items-center gap-3">
+<span class="text-xs text-slate-500">Safe</span>
+<div class="w-64 h-2 rounded-full bg-gradient-to-r from-slate-600 via-primary-container to-red-500 border border-outline-variant/30 relative">
+<!-- Marker -->
+<div class="absolute top-1/2 -translate-y-1/2 right-[20%] w-3 h-3 bg-white rounded-full shadow-[0_0_10px_rgba(255,255,255,0.8)] border border-surface-dim"></div>
+</div>
+<span class="text-xs text-red-400 font-bold">Toxic</span>
+</div>
+</div>
+</main>
+</div>
+</body></html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Drug-Drug Interaction Checker - CardioPredict AI</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                            "on-tertiary-fixed": "#2e1500",
+                            "tertiary-container": "#ffa858",
+                            "outline": "#85948d",
+                            "primary": "#46f1c5",
+                            "surface-container": "#1a1f2f",
+                            "on-secondary-container": "#88c1ac",
+                            "tertiary-fixed": "#ffdcc1",
+                            "surface-bright": "#343949",
+                            "secondary": "#99d2bd",
+                            "primary-fixed-dim": "#28dfb5",
+                            "on-primary-fixed": "#002118",
+                            "on-surface": "#dee1f7",
+                            "primary-fixed": "#55fcd0",
+                            "on-secondary": "#00382b",
+                            "on-error-container": "#ffdad6",
+                            "background": "#0e1322",
+                            "primary-container": "#00d4aa",
+                            "on-surface-variant": "#bacac2",
+                            "on-error": "#690005",
+                            "inverse-surface": "#dee1f7",
+                            "inverse-primary": "#006b55",
+                            "error-container": "#93000a",
+                            "surface-container-high": "#25293a",
+                            "on-primary-container": "#005643",
+                            "on-secondary-fixed-variant": "#155040",
+                            "on-primary-fixed-variant": "#00513f",
+                            "secondary-fixed": "#b5efd9",
+                            "outline-variant": "#3b4a44",
+                            "surface-container-low": "#161b2b",
+                            "secondary-fixed-dim": "#99d2bd",
+                            "surface": "#0e1322",
+                            "on-tertiary-fixed-variant": "#6c3a00",
+                            "on-background": "#dee1f7",
+                            "on-tertiary-container": "#733e00",
+                            "on-secondary-fixed": "#002118",
+                            "inverse-on-surface": "#2b3040",
+                            "tertiary-fixed-dim": "#ffb77a",
+                            "tertiary": "#ffcea6",
+                            "surface-container-lowest": "#090e1c",
+                            "on-primary": "#00382b",
+                            "surface-variant": "#2f3445",
+                            "surface-container-highest": "#2f3445",
+                            "on-tertiary": "#4c2700",
+                            "secondary-container": "#155040",
+                            "surface-tint": "#28dfb5",
+                            "error": "#ffb4ab",
+                            "surface-dim": "#0e1322"
+                    },
+                    "borderRadius": {
+                            "DEFAULT": "0.125rem",
+                            "lg": "0.25rem",
+                            "xl": "0.5rem",
+                            "full": "0.75rem"
+                    },
+                    "spacing": {},
+                    "fontFamily": {
+                            "headline": [
+                                    "Manrope"
+                            ],
+                            "body": [
+                                    "Inter"
+                            ],
+                            "label": [
+                                    "Inter"
+                            ]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        /* Shared Components Logic implementation */
+        .glass-card {
+            background-color: rgba(22, 27, 43, 0.7); /* surface-container-low */
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(133, 148, 141, 0.2); /* outline */
+            border-left: 1px solid rgba(133, 148, 141, 0.2);
+        }
+        .micro-grid {
+            background-image: linear-gradient(to right, rgba(59, 74, 68, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(59, 74, 68, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen flex antialiased micro-grid">
+<!-- SideNavBar (Generated from JSON) -->
+<nav class="fixed left-0 top-0 h-full flex flex-col pt-20 pb-8 border-r border-[#3b4a44]/15 h-screen w-64 left-0 top-0 bg-[#090e1c] z-40 hidden md:flex">
+<div class="px-6 mb-10 flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-xl">biotech</span>
+</div>
+<div>
+<h1 class="font-['Manrope'] font-bold text-[#46f1c5] text-sm tracking-tight">Clinical Radiance</h1>
+<p class="text-[10px] text-slate-400 font-medium">Predictive Cardiac Suite</p>
+</div>
+</div>
+<div class="flex-1 px-4 space-y-2">
+<a class="flex items-center gap-3 py-3 rounded-DEFAULT hover:bg-[#161b2b] transition-all duration-200 group text-slate-500 hover:text-slate-300 pl-4 font-['Inter'] font-medium text-xs uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">biotech</span>
+                Safety Checker
+            </a>
+<a class="flex items-center gap-3 py-3 rounded-DEFAULT hover:bg-[#161b2b] transition-all duration-200 group text-slate-500 hover:text-slate-300 pl-4 font-['Inter'] font-medium text-xs uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">query_stats</span>
+                Risk Profiles
+            </a>
+<a class="flex items-center gap-3 py-3 rounded-DEFAULT hover:bg-[#161b2b] transition-all duration-200 group text-[#46f1c5] font-bold border-l-4 border-[#46f1c5] pl-4 font-['Inter'] font-medium text-xs uppercase tracking-widest bg-[#161b2b]/50" href="#">
+<span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">hub</span>
+                Molecular View
+            </a>
+<a class="flex items-center gap-3 py-3 rounded-DEFAULT hover:bg-[#161b2b] transition-all duration-200 group text-slate-500 hover:text-slate-300 pl-4 font-['Inter'] font-medium text-xs uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">history</span>
+                Historical Data
+            </a>
+<a class="flex items-center gap-3 py-3 rounded-DEFAULT hover:bg-[#161b2b] transition-all duration-200 group text-slate-500 hover:text-slate-300 pl-4 font-['Inter'] font-medium text-xs uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">settings</span>
+                Lab Settings
+            </a>
+</div>
+<div class="px-6 mt-auto">
+<button class="w-full bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-bold py-3 rounded-lg shadow-[0_20px_40px_rgba(40,223,181,0.08)] hover:shadow-primary/20 transition-all">
+                New Analysis
+            </button>
+</div>
+</nav>
+<!-- TopNavBar (Generated from JSON) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-[#0e1322]/80 backdrop-blur-lg shadow-[0_20px_40px_rgba(40,223,181,0.08)] md:pl-72 border-b border-[#161b2b]">
+<div class="flex items-center gap-8">
+<div class="md:hidden font-black tracking-tighter text-[#46f1c5] text-xl font-headline">CardioPredict AI</div>
+<nav class="hidden md:flex gap-6">
+<a class="font-['Manrope'] tracking-tight text-sm font-semibold text-slate-400 hover:text-slate-200 py-5" href="#">Dashboard</a>
+<a class="font-['Manrope'] tracking-tight text-sm font-semibold text-slate-400 hover:text-slate-200 py-5" href="#">Analytics</a>
+<a class="font-['Manrope'] tracking-tight text-sm font-semibold text-[#46f1c5] border-b-2 border-[#46f1c5] pb-1 py-5" href="#">Protocol Library</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-slate-400 hover:bg-[#25293a]/50 transition-colors duration-300 p-2 rounded-full scale-95 active:scale-90 transition-transform">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-slate-400 hover:bg-[#25293a]/50 transition-colors duration-300 p-2 rounded-full scale-95 active:scale-90 transition-transform">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 ml-0 md:ml-64 pt-24 px-6 md:px-12 pb-24 max-w-7xl mx-auto w-full relative z-10">
+<!-- Header Section -->
+<div class="mb-12">
+<h1 class="font-headline text-4xl md:text-5xl font-extrabold tracking-tight text-on-surface mb-2">Drug Interaction Modeler</h1>
+<p class="font-body text-on-surface-variant text-sm md:text-base max-w-2xl">Analyze polypharmacy cardiac risks by evaluating synergistic or antagonistic hERG channel blockades and QT prolongation effects.</p>
+</div>
+<!-- Input Section -->
+<div class="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 mb-16">
+<!-- Drug A Card -->
+<div class="glass-card rounded-xl p-6 w-full lg:w-1/2 relative overflow-hidden group">
+<div class="absolute -right-10 -top-10 w-32 h-32 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-colors"></div>
+<div class="flex justify-between items-start mb-6">
+<div>
+<h3 class="font-headline text-xl font-bold text-on-surface">Compound A</h3>
+<p class="font-label text-xs uppercase tracking-wider text-outline">Primary Agent</p>
+</div>
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest border border-outline-variant flex items-center justify-center p-1">
+<img alt="Molecular structure thumbnail" class="w-full h-full object-contain opacity-70" data-alt="Small hexagonal line drawing of a chemical molecular structure in teal against a dark background, minimal, technical" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtObl0jhQNJGe-_3otU1YcPDbVSB_nT0kaAcD57clSA8mwIW04RBfLEmJHgsqcjfjIVwR4G4v_oxdTZlzc7WoH5r-gUR0EIYCC_HPfy2qQ2JCccd-iwSi30PIPayUZ66xLemFkITF75-PZQ_SFyUyDuEbpWadJipMJibjRrCjsSJI2d-zHiiVoGuMIona1WgCY4u8qpovjgmdU8bEaqu1gFiPMmKO_IxutEybfw_TKhh1Ct68Gzm25DQxat-EzjQY8cO32l4MBQK9S"/>
+</div>
+</div>
+<div class="space-y-4">
+<div>
+<label class="block font-label text-xs text-on-surface-variant mb-1 ml-1">Drug Name / ID</label>
+<input class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-primary focus:ring-0 text-on-surface font-body text-sm rounded-t-lg px-4 py-3 transition-colors" type="text" value="Amiodarone"/>
+</div>
+<div>
+<label class="block font-label text-xs text-on-surface-variant mb-1 ml-1">SMILES String</label>
+<textarea class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-primary focus:ring-0 text-on-surface-variant font-mono text-xs rounded-t-lg px-4 py-3 transition-colors resize-none" rows="3">CCCCCOCC1=C(C=C(C=C1)I)C(=O)C2=CC=C(C=C2)OCCN(CC)CC.Cl</textarea>
+</div>
+</div>
+</div>
+<!-- Interaction Symbol -->
+<div class="flex-shrink-0 flex items-center justify-center w-12 h-12 rounded-full bg-surface-container border border-outline-variant shadow-[0_10px_20px_rgba(0,0,0,0.5)] z-10 lg:-mx-4">
+<span class="material-symbols-outlined text-on-surface-variant text-xl">add</span>
+</div>
+<!-- Drug B Card -->
+<div class="glass-card rounded-xl p-6 w-full lg:w-1/2 relative overflow-hidden group">
+<div class="absolute -left-10 -bottom-10 w-32 h-32 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-colors"></div>
+<div class="flex justify-between items-start mb-6">
+<div>
+<h3 class="font-headline text-xl font-bold text-on-surface">Compound B</h3>
+<p class="font-label text-xs uppercase tracking-wider text-outline">Secondary Agent</p>
+</div>
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest border border-outline-variant flex items-center justify-center p-1">
+<img alt="Molecular structure thumbnail" class="w-full h-full object-contain opacity-70" data-alt="Small hexagonal line drawing of a chemical molecular structure in teal against a dark background, minimal, technical" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBgpWqjIrp5yDITFhee0--9BkjtqjD-gRtCieWTJS4MvFcOTNpX4iNVbr6qYSkMQHImWMss1je_BKoZvJaDSRRXYOlxZH_0gyd8DsYSVJH8RhHag1S2CSvgysS-Nantu2l-rLIA-E1JXdUWTfZt6lKo_YVF6Jkm1zeruyxwWPJ8UEsk0eNOpQ_r_8FlCYRKVhYo9cI1Pa0y245WqgBlwbxuZTs2NQ4kTkK1gTsFOu-ughZs57erlS1A6BA9l6aaimNIPeeWMCCbAx94"/>
+</div>
+</div>
+<div class="space-y-4">
+<div>
+<label class="block font-label text-xs text-on-surface-variant mb-1 ml-1">Drug Name / ID</label>
+<input class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-primary focus:ring-0 text-on-surface font-body text-sm rounded-t-lg px-4 py-3 transition-colors" type="text" value="Fluconazole"/>
+</div>
+<div>
+<label class="block font-label text-xs text-on-surface-variant mb-1 ml-1">SMILES String</label>
+<textarea class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-primary focus:ring-0 text-on-surface-variant font-mono text-xs rounded-t-lg px-4 py-3 transition-colors resize-none" rows="3">C1=CC(=C(C=C1F)F)C(CN2C=NC=N2)(CN3C=NC=N3)O</textarea>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Area -->
+<div class="flex justify-center mb-16">
+<button class="bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-extrabold text-lg px-12 py-4 rounded-xl shadow-[0_20px_40px_rgba(40,223,181,0.15)] hover:shadow-[0_20px_40px_rgba(40,223,181,0.25)] hover:scale-[1.02] transition-all duration-300 flex items-center gap-3">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">analytics</span>
+                Analyze Interaction
+            </button>
+</div>
+<!-- High Risk Alert -->
+<div class="mb-12 bg-error-container/10 border border-error/20 rounded-xl p-4 flex items-start gap-4 relative overflow-hidden">
+<div class="absolute top-0 left-0 w-1 h-full bg-error"></div>
+<span class="material-symbols-outlined text-error text-2xl mt-0.5">warning</span>
+<div>
+<h4 class="font-headline font-bold text-error mb-1">Severe Interaction Alert</h4>
+<p class="font-body text-sm text-on-error-container">Concurrent use of Amiodarone and Fluconazole significantly increases the risk of QT interval prolongation and Torsades de Pointes. CYP3A4 inhibition by Fluconazole dramatically elevates Amiodarone serum concentrations.</p>
+</div>
+</div>
+<!-- Results Section (Bento Grid Style) -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Central Gauge Area -->
+<div class="glass-card rounded-xl p-8 lg:col-span-1 flex flex-col items-center justify-center relative">
+<div class="absolute inset-0 bg-error/5 blur-2xl rounded-full scale-75"></div>
+<div class="relative z-10 text-center">
+<h3 class="font-label text-sm uppercase tracking-widest text-outline mb-6">Combined Cardiac Risk</h3>
+<div class="relative w-48 h-48 mb-4">
+<!-- Abstract SVG Gauge -->
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="none" r="45" stroke="rgba(59, 74, 68, 0.3)" stroke-width="8"></circle>
+<circle class="transition-all duration-1000" cx="50" cy="50" fill="none" r="45" stroke="#ffb4ab" stroke-dasharray="282.7" stroke-dashoffset="30" stroke-width="8"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="font-headline text-5xl font-black text-on-surface tracking-tighter">92</span>
+<span class="font-label text-xs text-outline mt-1">/ 100</span>
+</div>
+</div>
+<div class="inline-flex items-center gap-2 bg-error/10 border border-error/20 px-3 py-1.5 rounded-full mt-2">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span>
+<span class="font-headline font-bold text-xs text-error uppercase tracking-wider">Synergistic Toxicity</span>
+</div>
+</div>
+</div>
+<!-- Metrics & Visualization -->
+<div class="lg:col-span-2 space-y-6 flex flex-col">
+<!-- Top Metrics Row -->
+<div class="grid grid-cols-2 gap-6">
+<div class="glass-card rounded-xl p-6">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-outline text-sm">monitor_heart</span>
+<h4 class="font-label text-xs uppercase tracking-wider text-outline">QT Prolongation Risk</h4>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline text-3xl font-bold text-on-surface">Critical</span>
+</div>
+<p class="font-body text-xs text-on-surface-variant mt-2 border-t border-outline-variant/30 pt-2">+45ms projected combined increase</p>
+</div>
+<div class="glass-card rounded-xl p-6">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-outline text-sm">science</span>
+<h4 class="font-label text-xs uppercase tracking-wider text-outline">hERG Blockade (IC50)</h4>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline text-3xl font-bold text-error">0.4</span>
+<span class="font-label text-sm text-outline">µM</span>
+</div>
+<p class="font-body text-xs text-on-surface-variant mt-2 border-t border-outline-variant/30 pt-2">Potent combined inhibition</p>
+</div>
+</div>
+<!-- Visualization Card -->
+<div class="glass-card rounded-xl p-6 flex-1 flex flex-col">
+<h4 class="font-headline font-bold text-sm text-on-surface mb-6">Interaction Impact Differential</h4>
+<div class="flex-1 flex flex-col justify-center space-y-5">
+<!-- Bar 1 -->
+<div>
+<div class="flex justify-between text-xs font-label mb-1">
+<span class="text-on-surface-variant">Amiodarone Base Risk</span>
+<span class="text-on-surface">65</span>
+</div>
+<div class="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-secondary-container rounded-full" style="width: 65%"></div>
+</div>
+</div>
+<!-- Bar 2 -->
+<div>
+<div class="flex justify-between text-xs font-label mb-1">
+<span class="text-on-surface-variant">Fluconazole Base Risk</span>
+<span class="text-on-surface">42</span>
+</div>
+<div class="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-secondary-container rounded-full" style="width: 42%"></div>
+</div>
+</div>
+<!-- Combined Bar -->
+<div class="pt-4 border-t border-outline-variant/30">
+<div class="flex justify-between text-xs font-label mb-1">
+<span class="text-error font-bold">Combined Risk Vector</span>
+<span class="text-error font-bold">92</span>
+</div>
+<div class="h-2.5 w-full bg-surface-container-highest rounded-full overflow-hidden flex">
+<div class="h-full bg-secondary-container" style="width: 65%"></div>
+<div class="h-full bg-error" style="width: 27%"></div>
+</div>
+<p class="text-[10px] text-outline mt-2 text-right">Red indicates synergistic non-linear risk increase</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

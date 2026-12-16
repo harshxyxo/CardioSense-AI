@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Clinical Radiance - Data Balancing</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "tertiary": "#ffcea6",
+                        "outline-variant": "#3b4a44",
+                        "surface-container": "#1a1f2f",
+                        "surface-container-high": "#25293a",
+                        "primary-fixed": "#55fcd0",
+                        "on-secondary-fixed": "#002118",
+                        "on-primary-fixed-variant": "#00513f",
+                        "surface-container-highest": "#2f3445",
+                        "on-tertiary-fixed-variant": "#6c3a00",
+                        "on-surface": "#dee1f7",
+                        "tertiary-fixed": "#ffdcc1",
+                        "tertiary-fixed-dim": "#ffb77a",
+                        "on-primary-fixed": "#002118",
+                        "inverse-on-surface": "#2b3040",
+                        "inverse-primary": "#006b55",
+                        "on-secondary-fixed-variant": "#155040",
+                        "on-background": "#dee1f7",
+                        "on-tertiary-container": "#733e00",
+                        "on-surface-variant": "#bacac2",
+                        "on-tertiary": "#4c2700",
+                        "error": "#ffb4ab",
+                        "inverse-surface": "#dee1f7",
+                        "surface": "#0e1322",
+                        "background": "#0e1322",
+                        "on-secondary-container": "#88c1ac",
+                        "on-error": "#690005",
+                        "secondary-fixed": "#b5efd9",
+                        "outline": "#85948d",
+                        "surface-dim": "#0e1322",
+                        "primary-container": "#00d4aa",
+                        "error-container": "#93000a",
+                        "primary": "#46f1c5",
+                        "surface-container-lowest": "#090e1c",
+                        "primary-fixed-dim": "#28dfb5",
+                        "secondary-fixed-dim": "#99d2bd",
+                        "secondary": "#99d2bd",
+                        "on-primary-container": "#005643",
+                        "on-primary": "#00382b",
+                        "secondary-container": "#155040",
+                        "surface-container-low": "#161b2b",
+                        "on-tertiary-fixed": "#2e1500",
+                        "surface-tint": "#28dfb5",
+                        "surface-variant": "#2f3445",
+                        "on-secondary": "#00382b",
+                        "tertiary-container": "#ffa858",
+                        "surface-bright": "#343949",
+                        "on-error-container": "#ffdad6"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {},
+                    "fontFamily": {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .grid-overlay {
+            background-image: linear-gradient(to right, rgba(59, 74, 68, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(59, 74, 68, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .glass-card {
+            background-color: rgba(22, 27, 43, 0.7);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(133, 148, 141, 0.2);
+            border-left: 1px solid rgba(133, 148, 141, 0.2);
+        }
+        .ambient-shadow {
+            box-shadow: 0px 20px 40px rgba(40, 223, 181, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen flex selection:bg-primary selection:text-on-primary">
+<div class="fixed inset-0 grid-overlay pointer-events-none z-0"></div>
+<!-- SideNavBar -->
+<nav class="docked left-0 h-screen w-64 flex flex-col bg-[#0e1322] fixed left-0 top-0 bottom-0 z-40 border-r border-[#3b4a44]/15 shadow-r shadow-[#00d4aa]/5">
+<div class="p-6 border-b border-[#3b4a44]/15">
+<div class="flex items-center gap-3 mb-2">
+<img alt="Laboratory Logo" class="w-8 h-8 rounded-full border border-primary/30" data-alt="abstract glowing molecular structure in teal and emerald tones on dark background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC79bHRuLi0Qt0wJnulVi3Nx1QAYBk-wB_bKsNukmNC2Tc0GCifbVtB-45rlfuTWSs4shXwf6fiU9jiRZ53nVAWlAGaEi6bAvFuLhYQTidmM7O8y7MrxxjJU7QDP8C3ftPFIj2R5QrDPrxNLZ60i6RukY0Bqf-NhHb7KhHvEDa56Ox2fG7t9HgifMTFNQbyE4RxjW6-IiPFTcpij0gau5ooRsJpMLZjzAdpnNx66kB_IOi8eqwZq-aN11KhKlM5k8SahMCAIOBRvO5Z"/>
+<span class="text-lg font-bold text-white font-headline">Core Engine</span>
+</div>
+<span class="text-xs text-on-surface-variant font-label">v2.4.0-Alpha</span>
+</div>
+<div class="flex-1 py-6 space-y-2 overflow-y-auto font-inter text-sm tracking-wide text-[#46f1c5]">
+<a class="text-slate-500 hover:text-slate-200 px-4 py-3 flex items-center gap-3 hover:bg-[#161b2b] transition-all duration-200 group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="text-slate-500 hover:text-slate-200 px-4 py-3 flex items-center gap-3 hover:bg-[#161b2b] transition-all duration-200 group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">biotech</span>
+<span>Toxicity Predictor</span>
+</a>
+<a class="bg-[#25293a] text-[#46f1c5] border-l-4 border-[#46f1c5] px-4 py-3 flex items-center gap-3 transition-all duration-200 hover:bg-[#161b2b]" href="#">
+<span class="material-symbols-outlined text-primary">balance</span>
+<span class="font-medium">Data Balancing</span>
+</a>
+<a class="text-slate-500 hover:text-slate-200 px-4 py-3 flex items-center gap-3 hover:bg-[#161b2b] transition-all duration-200 group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">science</span>
+<span>Molecular Library</span>
+</a>
+<a class="text-slate-500 hover:text-slate-200 px-4 py-3 flex items-center gap-3 hover:bg-[#161b2b] transition-all duration-200 group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">leaderboard</span>
+<span>Lab Analytics</span>
+</a>
+</div>
+<div class="p-4 border-t border-[#3b4a44]/15 space-y-2">
+<a class="text-slate-500 hover:text-slate-200 px-4 py-2 flex items-center gap-3 text-sm hover:bg-[#161b2b] transition-all duration-200 rounded-lg group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors text-xl">help</span>
+<span>Documentation</span>
+</a>
+<a class="text-slate-500 hover:text-slate-200 px-4 py-2 flex items-center gap-3 text-sm hover:bg-[#161b2b] transition-all duration-200 rounded-lg group" href="#">
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors text-xl">contact_support</span>
+<span>Support</span>
+</a>
+<button class="w-full mt-4 bg-gradient-to-br from-primary to-primary-container text-on-primary font-medium py-3 rounded-lg text-sm hover:opacity-90 transition-opacity flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-sm">add</span>
+                Start New Analysis
+            </button>
+</div>
+</nav>
+<!-- Main Content Wrapper -->
+<div class="ml-64 flex-1 flex flex-col min-h-screen relative z-10">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-50 bg-[#0e1322]/80 backdrop-blur-xl shadow-[0px_10px_30px_rgba(40,223,181,0.05)]">
+<div class="flex justify-between items-center w-full px-8 h-16">
+<div class="text-xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-[#46f1c5] to-[#00d4aa] font-headline">
+                    Clinical Radiance
+                </div>
+<div class="flex items-center gap-6">
+<div class="relative flex items-center bg-surface-container-highest rounded-full px-4 py-1.5 border border-outline-variant/30 focus-within:border-primary/50 transition-colors">
+<span class="material-symbols-outlined text-outline mr-2 text-sm">search</span>
+<input class="bg-transparent border-none text-sm text-on-surface focus:ring-0 placeholder:text-outline w-48 font-label" placeholder="Search parameters..." type="text"/>
+</div>
+<button class="text-slate-400 font-medium hover:text-[#46f1c5] transition-colors duration-300 active:scale-95 active:opacity-80 relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="text-slate-400 font-medium hover:text-[#46f1c5] transition-colors duration-300 active:scale-95 active:opacity-80">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="h-8 w-px bg-outline-variant/30 mx-2"></div>
+<button class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+<img alt="Researcher Profile" class="w-8 h-8 rounded-full border border-primary-container" data-alt="portrait of female scientist with dark hair in dim lab environment looking focused" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeN3AWRTpw3Y-dd2kyjOlTyMmyTPA4ontoWLxFp_RNqJoI9mRKahF8Pr-2IIht5al8toEjUWGLxHk4vAiiIO7oWeKUKiEao3hOYFFSxq6_Uh49M8OJ9DHOG9snzQBhACtL-6xUz24rMZh2Mzz2RqiMOMLZHotH5jRQ_3zffwjdajhojBNxP1UE58GEvIi1mPt37G3ztu4aGUI58wi2AL0WmSW5AWxuyJzhCPZRTKeGWRO--Gz9sh3ULjFKsUhvFDYd9z2eikofMeXr"/>
+</button>
+</div>
+</div>
+</header>
+<!-- Page Canvas -->
+<main class="flex-1 p-8 lg:p-12 overflow-x-hidden">
+<header class="mb-12">
+<h1 class="font-headline text-4xl font-bold tracking-tight text-white mb-2">Synthetic Minority Over-sampling</h1>
+<p class="text-on-surface-variant max-w-2xl text-lg font-body">Balancing cardiovascular toxicity datasets to mitigate predictive model bias.</p>
+</header>
+<!-- Dashboard Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+<!-- Left Panel: Before SMOTE -->
+<div class="lg:col-span-3 space-y-6">
+<div class="glass-card rounded-xl p-6 ambient-shadow">
+<div class="flex items-center justify-between mb-6">
+<h2 class="font-headline text-lg font-semibold text-on-surface">Before SMOTE</h2>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-highest text-xs font-medium text-outline">Imbalanced</span>
+</div>
+<!-- Pseudo Donut Chart -->
+<div class="relative w-48 h-48 mx-auto mb-8 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#2b3040" stroke-width="12"></circle>
+<circle class="transition-all duration-1000" cx="50" cy="50" fill="transparent" r="40" stroke="#ffb4ab" stroke-dasharray="251.2" stroke-dashoffset="221.056" stroke-width="12"></circle> <!-- 12% -->
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="text-2xl font-bold font-headline text-white">12%</span>
+<span class="text-xs text-error font-medium">Toxic</span>
+</div>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/50 border border-outline-variant/10">
+<span class="text-sm text-on-surface-variant">Total Samples</span>
+<span class="font-headline font-semibold text-white">1,200</span>
+</div>
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/50 border border-outline-variant/10">
+<div class="flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-inverse-on-surface"></div>
+<span class="text-sm text-on-surface-variant">Safe</span>
+</div>
+<span class="font-headline font-semibold text-white">1,056</span>
+</div>
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/50 border border-outline-variant/10">
+<div class="flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-error"></div>
+<span class="text-sm text-on-surface-variant">Toxic</span>
+</div>
+<span class="font-headline font-semibold text-error">144</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Center Panel: PCA Scatter Plot -->
+<div class="lg:col-span-6 space-y-6">
+<div class="glass-card rounded-xl p-6 h-full flex flex-col relative overflow-hidden">
+<!-- Controls Overlay -->
+<div class="flex justify-between items-center mb-6 relative z-10">
+<h2 class="font-headline text-lg font-semibold text-on-surface">2D PCA Reduction</h2>
+<div class="flex p-1 bg-surface-container-highest rounded-lg border border-outline-variant/20">
+<button class="px-4 py-1.5 rounded-md bg-primary/10 text-primary text-sm font-medium transition-colors">SMOTE</button>
+<button class="px-4 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface text-sm font-medium transition-colors">Borderline</button>
+<button class="px-4 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface text-sm font-medium transition-colors">ADASYN</button>
+</div>
+</div>
+<!-- Plot Area (Simulated) -->
+<div class="flex-1 relative min-h-[400px] border border-outline-variant/10 rounded-lg bg-surface-container-lowest/50 mt-4 overflow-hidden flex items-center justify-center">
+<!-- Grid lines -->
+<div class="absolute inset-0 bg-[linear-gradient(to_right,#2b3040_1px,transparent_1px),linear-gradient(to_bottom,#2b3040_1px,transparent_1px)] bg-[size:40px_40px] opacity-20"></div>
+<!-- Axis -->
+<div class="absolute left-10 top-0 bottom-10 w-px bg-outline-variant/40"></div>
+<div class="absolute left-10 right-0 bottom-10 h-px bg-outline-variant/40"></div>
+<span class="absolute left-2 top-1/2 -rotate-90 text-xs text-outline font-label">Principal Component 2</span>
+<span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs text-outline font-label">Principal Component 1</span>
+<!-- Data Points (Abstract representation) -->
+<div class="absolute inset-10">
+<!-- Safe cluster (Blue/Greyish) -->
+<div class="absolute top-[20%] left-[20%] w-32 h-32 rounded-full bg-inverse-on-surface/20 blur-xl"></div>
+<!-- Original Toxic cluster (Red) -->
+<div class="absolute top-[60%] left-[60%] w-20 h-20 rounded-full bg-error/20 blur-xl"></div>
+<!-- Synthetic Toxic cluster (Orange/Teal glow) -->
+<div class="absolute top-[50%] left-[70%] w-24 h-24 rounded-full bg-tertiary-container/20 blur-xl"></div>
+<!-- Plot points would go here, simulating a few -->
+<div class="absolute top-[30%] left-[30%] w-1.5 h-1.5 rounded-full bg-inverse-on-surface"></div>
+<div class="absolute top-[35%] left-[25%] w-1.5 h-1.5 rounded-full bg-inverse-on-surface"></div>
+<div class="absolute top-[25%] left-[35%] w-1.5 h-1.5 rounded-full bg-inverse-on-surface"></div>
+<div class="absolute top-[65%] left-[65%] w-1.5 h-1.5 rounded-full bg-error"></div>
+<div class="absolute top-[62%] left-[68%] w-1.5 h-1.5 rounded-full bg-error"></div>
+<div class="absolute top-[55%] left-[75%] w-1.5 h-1.5 rounded-full border border-tertiary-container bg-transparent"></div>
+<div class="absolute top-[50%] left-[70%] w-1.5 h-1.5 rounded-full border border-tertiary-container bg-transparent"></div>
+<div class="absolute top-[58%] left-[68%] w-1.5 h-1.5 rounded-full border border-tertiary-container bg-transparent"></div>
+</div>
+</div>
+<!-- Legend -->
+<div class="flex gap-6 mt-6 justify-center">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-inverse-on-surface"></div>
+<span class="text-xs text-on-surface-variant font-medium">Original Safe</span>
+</div>
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-error"></div>
+<span class="text-xs text-on-surface-variant font-medium">Original Toxic</span>
+</div>
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full border-2 border-tertiary-container bg-transparent"></div>
+<span class="text-xs text-on-surface-variant font-medium">Synthetic Toxic</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Panel: After SMOTE -->
+<div class="lg:col-span-3 space-y-6">
+<div class="glass-card rounded-xl p-6 ambient-shadow relative overflow-hidden">
+<!-- Subtle gradient glow -->
+<div class="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex items-center justify-between mb-6 relative z-10">
+<h2 class="font-headline text-lg font-semibold text-primary">After SMOTE</h2>
+<span class="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-medium">Balanced</span>
+</div>
+<!-- Pseudo Donut Chart -->
+<div class="relative w-48 h-48 mx-auto mb-8 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90 drop-shadow-[0_0_15px_rgba(70,241,197,0.2)]" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#2b3040" stroke-width="12"></circle>
+<circle class="transition-all duration-1000" cx="50" cy="50" fill="transparent" r="40" stroke="url(#primary-gradient)" stroke-dasharray="251.2" stroke-dashoffset="125.6" stroke-width="12"></circle> <!-- 50% -->
+<defs>
+<lineargradient id="primary-gradient" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#46f1c5"></stop>
+<stop offset="100%" stop-color="#00d4aa"></stop>
+</lineargradient>
+</defs>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="text-2xl font-bold font-headline text-primary">50%</span>
+<span class="text-xs text-primary-container font-medium">Distribution</span>
+</div>
+</div>
+<div class="space-y-4 relative z-10">
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/80 border border-primary/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+<span class="text-sm text-on-surface-variant">Total Samples</span>
+<span class="font-headline font-semibold text-white">2,112</span>
+</div>
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/80 border border-outline-variant/20">
+<div class="flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-inverse-on-surface"></div>
+<span class="text-sm text-on-surface-variant">Safe</span>
+</div>
+<span class="font-headline font-semibold text-white">1,056</span>
+</div>
+<div class="flex justify-between items-center p-3 rounded-lg bg-surface-container-highest/80 border border-primary/20 bg-gradient-to-r from-surface-container-highest to-primary/5">
+<div class="flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(70,241,197,0.8)]"></div>
+<span class="text-sm text-primary">Toxic (Augmented)</span>
+</div>
+<span class="font-headline font-semibold text-primary">1,056</span>
+</div>
+</div>
+</div>
+<!-- Action Card -->
+<div class="glass-card rounded-xl p-5 border border-outline-variant/30 flex justify-between items-center hover:bg-surface-container-high transition-colors cursor-pointer group">
+<div>
+<h3 class="font-headline text-sm font-semibold text-white group-hover:text-primary transition-colors">Apply Model Training</h3>
+<p class="text-xs text-outline mt-1">Use balanced dataset</p>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors group-hover:translate-x-1 transform duration-200">arrow_forward</span>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

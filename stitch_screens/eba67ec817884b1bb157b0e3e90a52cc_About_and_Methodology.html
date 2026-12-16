@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Methodology &amp; About - Clinical Radiance</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary": "#00382b",
+                        "tertiary": "#ffcea6",
+                        "on-error-container": "#ffdad6",
+                        "primary-fixed": "#55fcd0",
+                        "on-tertiary": "#4c2700",
+                        "on-secondary-container": "#88c1ac",
+                        "on-primary-container": "#005643",
+                        "surface-variant": "#2f3445",
+                        "on-secondary-fixed": "#002118",
+                        "tertiary-fixed-dim": "#ffb77a",
+                        "surface-container-highest": "#2f3445",
+                        "primary-fixed-dim": "#28dfb5",
+                        "surface-dim": "#0e1322",
+                        "secondary-fixed-dim": "#99d2bd",
+                        "surface-container-lowest": "#090e1c",
+                        "surface-container": "#1a1f2f",
+                        "surface": "#0e1322",
+                        "outline": "#85948d",
+                        "outline-variant": "#3b4a44",
+                        "on-tertiary-fixed": "#2e1500",
+                        "background": "#0e1322",
+                        "on-primary-fixed": "#002118",
+                        "tertiary-container": "#ffa858",
+                        "primary-container": "#00d4aa",
+                        "on-secondary": "#00382b",
+                        "surface-tint": "#28dfb5",
+                        "inverse-on-surface": "#2b3040",
+                        "secondary-fixed": "#b5efd9",
+                        "on-error": "#690005",
+                        "on-tertiary-fixed-variant": "#6c3a00",
+                        "surface-bright": "#343949",
+                        "secondary-container": "#155040",
+                        "secondary": "#99d2bd",
+                        "on-surface-variant": "#bacac2",
+                        "on-primary-fixed-variant": "#00513f",
+                        "on-background": "#dee1f7",
+                        "on-tertiary-container": "#733e00",
+                        "inverse-surface": "#dee1f7",
+                        "surface-container-high": "#25293a",
+                        "on-surface": "#dee1f7",
+                        "on-secondary-fixed-variant": "#155040",
+                        "error": "#ffb4ab",
+                        "surface-container-low": "#161b2b",
+                        "error-container": "#93000a",
+                        "primary": "#46f1c5",
+                        "tertiary-fixed": "#ffdcc1",
+                        "inverse-primary": "#006b55"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "fontFamily": {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .grid-overlay {
+            background-image: linear-gradient(to right, rgba(59, 74, 68, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(59, 74, 68, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .glass-card {
+            background-color: rgba(22, 27, 43, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(133, 148, 141, 0.2);
+            border-left: 1px solid rgba(133, 148, 141, 0.2);
+            box-shadow: 0px 20px 40px rgba(40, 223, 181, 0.08);
+        }
+        .ambient-glow {
+            box-shadow: 0px 20px 40px rgba(40, 223, 181, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen relative overflow-x-hidden">
+<!-- Micro-Grid Overlay -->
+<div class="fixed inset-0 grid-overlay pointer-events-none z-0"></div>
+<!-- Background Ambient Gradients -->
+<div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/5 blur-[120px] pointer-events-none z-0"></div>
+<div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-tertiary-container/5 blur-[120px] pointer-events-none z-0"></div>
+<!-- TopNavBar Component -->
+<header class="fixed top-0 w-full z-50 bg-[#0e1322]/80 backdrop-blur-lg shadow-[0px_20px_40px_rgba(40,223,181,0.08)] bg-gradient-to-b from-[#161b2b] to-transparent">
+<div class="flex justify-between items-center w-full px-8 py-4 mx-auto max-w-7xl">
+<div class="flex items-center gap-8">
+<a class="text-2xl font-extrabold tracking-tighter text-white font-manrope" href="#">Clinical Radiance</a>
+<nav class="hidden md:flex gap-6 items-center">
+<a class="text-slate-400 hover:text-white font-manrope tracking-tight text-sm font-medium hover:bg-white/5 transition-all duration-300 px-3 py-2 rounded scale-98 active:opacity-80" href="#">Platform</a>
+<a class="text-[#46f1c5] border-b-2 border-[#46f1c5] pb-1 font-manrope tracking-tight text-sm font-medium hover:bg-white/5 transition-all duration-300 px-3 py-2 rounded scale-98 active:opacity-80" href="#">Methodology</a>
+<a class="text-slate-400 hover:text-white font-manrope tracking-tight text-sm font-medium hover:bg-white/5 transition-all duration-300 px-3 py-2 rounded scale-98 active:opacity-80" href="#">Research</a>
+<a class="text-slate-400 hover:text-white font-manrope tracking-tight text-sm font-medium hover:bg-white/5 transition-all duration-300 px-3 py-2 rounded scale-98 active:opacity-80" href="#">About</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<button class="hidden md:block text-slate-400 hover:text-white font-manrope text-sm font-medium px-4 py-2 hover:bg-white/5 transition-all duration-300 rounded scale-98 active:opacity-80">Login</button>
+<button class="bg-gradient-to-br from-primary to-primary-container text-on-primary font-manrope font-semibold text-sm px-6 py-2.5 rounded-md hover:opacity-90 transition-opacity scale-98 active:opacity-80 ambient-glow">Get Started</button>
+</div>
+</div>
+</header>
+<main class="relative z-10 pt-32 pb-24 px-6 md:px-12 max-w-7xl mx-auto space-y-32">
+<!-- Hero Section -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+<div class="lg:col-span-7 space-y-8 pr-0 lg:pr-12">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-outline-variant/30 bg-surface-container-low/50">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="font-label text-xs uppercase tracking-widest text-on-surface-variant font-medium">Core Architecture</span>
+</div>
+<h1 class="font-headline text-5xl md:text-6xl font-extrabold tracking-tighter leading-[1.1] text-on-surface">
+                    Predictive Intelligence at the <span class="bg-gradient-to-br from-primary to-primary-container bg-clip-text text-transparent">Molecular Level</span>
+</h1>
+<p class="font-body text-lg text-on-surface-variant leading-relaxed max-w-2xl">
+                    Our methodology combines advanced sequence modeling with robust molecular featurization to deliver unprecedented accuracy in cardiac toxicity prediction, transforming clinical safety paradigms.
+                </p>
+</div>
+<div class="lg:col-span-5 relative">
+<div class="glass-card rounded-xl p-8 relative overflow-hidden h-[400px] flex items-center justify-center group">
+<img alt="Abstract rendering of molecular structures glowing in deep teal and navy hues, representing computational biology." class="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen group-hover:scale-105 transition-transform duration-1000" data-alt="Abstract rendering of molecular structures glowing in deep teal and navy hues, representing computational biology." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCgtCTGEG2WhKs0KqJmHkwza50aR7gnBy5CephNaR_2irloa6xRSSSuqpbntR_NIrOmKfe1b6D3-akib83sG2CnrYmvhvHgO_3nNzorRTq-MuVXGu8OTJ6AtKagw8LP3WgzGLphVM-L9HLCyAXEp7MbYp1qREOOS_P7ipg2KeCG4HooG3elfCo-3-drZ5237-HWBlksKlcQ3tExT_8t2oG_70r1b2BqFbFqrskV6rEyBQDU_Fv2_wpz5BrEYlkH4EUxxGj966c1o5AZ"/>
+<div class="absolute inset-0 bg-gradient-to-br from-surface-container-low/80 to-surface-container-highest/90"></div>
+<!-- Decorative overlay elements -->
+<div class="absolute top-4 left-4 font-label text-xs text-primary/70 tracking-widest uppercase">Target: hERG</div>
+<div class="absolute bottom-4 right-4 flex gap-1">
+<span class="block w-1 h-4 bg-primary/40 rounded-full"></span>
+<span class="block w-1 h-6 bg-primary/60 rounded-full"></span>
+<span class="block w-1 h-3 bg-primary/40 rounded-full"></span>
+<span class="block w-1 h-8 bg-primary rounded-full"></span>
+</div>
+<span class="material-symbols-outlined text-7xl text-primary/80 relative z-10" style="font-variation-settings: 'wght' 200;">science</span>
+</div>
+</div>
+</section>
+<!-- Metrics Highlights -->
+<section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+<div class="bg-surface-container-low rounded-xl p-10 flex flex-col justify-between border border-outline-variant/10 relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full group-hover:scale-110 transition-transform duration-500"></div>
+<div class="flex justify-between items-start mb-12">
+<h3 class="font-headline text-xl font-bold text-on-surface tracking-tight">Predictive Accuracy</h3>
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">analytics</span>
+</div>
+<div>
+<div class="font-headline text-6xl md:text-7xl font-extrabold text-on-surface tracking-tighter mb-2">0.91</div>
+<div class="font-label text-sm uppercase tracking-widest text-primary font-medium">ROC-AUC Score</div>
+</div>
+</div>
+<div class="glass-card rounded-xl p-10 flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-tertiary/5 rounded-bl-full group-hover:scale-110 transition-transform duration-500"></div>
+<div class="flex justify-between items-start mb-12 relative z-10">
+<h3 class="font-headline text-xl font-bold text-on-surface tracking-tight">Model Reliability</h3>
+<span class="material-symbols-outlined text-tertiary-fixed-dim" style="font-variation-settings: 'FILL' 1;">troubleshoot</span>
+</div>
+<div class="relative z-10">
+<div class="font-headline text-6xl md:text-7xl font-extrabold bg-gradient-to-br from-tertiary-fixed to-tertiary bg-clip-text text-transparent tracking-tighter mb-2">0.87</div>
+<div class="font-label text-sm uppercase tracking-widest text-tertiary-fixed-dim font-medium">F1 Score</div>
+</div>
+</div>
+</section>
+<!-- Vertical Timeline: Pipeline -->
+<section class="relative">
+<div class="mb-16">
+<h2 class="font-headline text-3xl md:text-4xl font-extrabold tracking-tighter text-on-surface mb-4">Inference Pipeline</h2>
+<p class="font-body text-on-surface-variant max-w-2xl">A deterministic, multi-stage architecture designed for high-throughput clinical evaluation.</p>
+</div>
+<div class="relative pl-6 md:pl-12 border-l border-outline-variant/30 space-y-16">
+<!-- Step 1 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-outline-variant group-hover:border-primary transition-colors flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-outline-variant group-hover:bg-primary transition-colors"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-high w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-outline-variant/20 shadow-[0px_10px_20px_rgba(0,0,0,0.2)]">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant">keyboard</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">Input SMILES</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Ingestion of raw chemical notation.<br/>
+                                Standardized string representation of molecular structure.
+                            </p>
+</div>
+</div>
+</div>
+<!-- Step 2 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-outline-variant group-hover:border-primary transition-colors flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-outline-variant group-hover:bg-primary transition-colors"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-high w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-outline-variant/20 shadow-[0px_10px_20px_rgba(0,0,0,0.2)]">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant">join_inner</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">Molecular Featurization (RDKit)</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Converting strings to high-dimensional numerical descriptors.<br/>
+                                Extraction of key physiochemical properties.
+                            </p>
+</div>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-outline-variant group-hover:border-primary transition-colors flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-outline-variant group-hover:bg-primary transition-colors"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-high w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-outline-variant/20 shadow-[0px_10px_20px_rgba(0,0,0,0.2)]">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant">balance</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">SMOTE Balancing</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Addressing class imbalance in underlying training distributions.<br/>
+                                Synthetic minority over-sampling for robust decision boundaries.
+                            </p>
+</div>
+</div>
+</div>
+<!-- Step 4 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-primary shadow-[0_0_10px_rgba(70,241,197,0.5)] flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-primary"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-highest w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-primary/30 ambient-glow">
+<span class="material-symbols-outlined text-2xl text-primary" style="font-variation-settings: 'FILL' 1;">memory</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">Transformer Encoding</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Deep learning sequence modeling via multi-head self-attention.<br/>
+                                Capturing complex spatial dependencies within the molecule.
+                            </p>
+</div>
+</div>
+</div>
+<!-- Step 5 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-outline-variant group-hover:border-primary transition-colors flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-outline-variant group-hover:bg-primary transition-colors"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-high w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-outline-variant/20 shadow-[0px_10px_20px_rgba(0,0,0,0.2)]">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant">monitor_heart</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">Cardiac Toxicity Prediction</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Final inference generation via feed-forward dense layers.<br/>
+                                Binary classification of hERG liability risk.
+                            </p>
+</div>
+</div>
+</div>
+<!-- Step 6 -->
+<div class="relative group">
+<div class="absolute -left-[29px] md:-left-[53px] w-6 h-6 rounded-full bg-surface border-2 border-outline-variant group-hover:border-primary transition-colors flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-outline-variant group-hover:bg-primary transition-colors"></div>
+</div>
+<div class="flex flex-col md:flex-row gap-6 md:gap-12 items-start md:items-center">
+<div class="bg-surface-container-high w-16 h-16 rounded-xl flex items-center justify-center shrink-0 border border-outline-variant/20 shadow-[0px_10px_20px_rgba(0,0,0,0.2)]">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant">visibility</span>
+</div>
+<div>
+<h4 class="font-headline text-xl font-bold text-on-surface mb-2">Attention Explanation</h4>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                                Atom-level risk mapping for clinical interpretability.<br/>
+                                Visualizing substructures driving the toxicity prediction.
+                            </p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Architecture Diagram -->
+<section class="glass-card rounded-2xl p-8 md:p-16">
+<div class="text-center mb-12">
+<h2 class="font-headline text-3xl font-extrabold tracking-tight text-on-surface mb-4">Transformer Block Architecture</h2>
+<p class="font-body text-on-surface-variant text-sm uppercase tracking-widest">Simplified Representation</p>
+</div>
+<div class="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 max-w-4xl mx-auto">
+<!-- Input -->
+<div class="bg-surface-container-highest px-6 py-4 rounded-lg border border-outline-variant/30 text-center w-full md:w-auto">
+<span class="font-label text-sm text-on-surface font-medium">Input Embeddings</span>
+</div>
+<span class="material-symbols-outlined text-outline md:rotate-270 md:-rotate-90">arrow_downward</span>
+<!-- Multi-Head Attention -->
+<div class="bg-surface-container-low px-6 py-4 rounded-lg border border-primary/30 shadow-[0_0_15px_rgba(70,241,197,0.1)] text-center w-full md:w-auto relative">
+<div class="absolute -top-2 -right-2 w-4 h-4 bg-primary rounded-full blur-[2px]"></div>
+<span class="font-label text-sm text-primary font-medium">Multi-Head Attention</span>
+</div>
+<span class="material-symbols-outlined text-outline md:-rotate-90">arrow_downward</span>
+<!-- Feed Forward -->
+<div class="bg-surface-container-highest px-6 py-4 rounded-lg border border-outline-variant/30 text-center w-full md:w-auto">
+<span class="font-label text-sm text-on-surface font-medium">Feed Forward</span>
+</div>
+<span class="material-symbols-outlined text-outline md:-rotate-90">arrow_downward</span>
+<!-- Output -->
+<div class="bg-surface-container-highest px-6 py-4 rounded-lg border border-outline-variant/30 text-center w-full md:w-auto">
+<span class="font-label text-sm text-on-surface font-medium">Output Probabilities</span>
+</div>
+</div>
+</section>
+</main>
+<!-- Footer Component -->
+<footer class="bg-[#090e1c] w-full py-12 mt-20 border-t border-[#3b4a44]/15">
+<div class="flex flex-col md:flex-row justify-between items-center px-12 max-w-7xl mx-auto gap-8">
+<div class="flex flex-col items-center md:items-start gap-2">
+<span class="font-manrope font-bold text-[#46f1c5] text-lg">Clinical Radiance</span>
+<span class="font-inter text-sm text-slate-500">© 2024 Clinical Radiance AI. Precision in cardiac toxicity prediction.</span>
+</div>
+<nav class="flex flex-wrap justify-center gap-6">
+<a class="font-inter text-sm text-slate-500 hover:text-slate-300 hover:underline decoration-[#00d4aa] underline-offset-4 opacity-90 hover:opacity-100 transition-opacity" href="#">Privacy Policy</a>
+<a class="font-inter text-sm text-slate-500 hover:text-slate-300 hover:underline decoration-[#00d4aa] underline-offset-4 opacity-90 hover:opacity-100 transition-opacity" href="#">Terms of Service</a>
+<a class="font-inter text-sm text-slate-500 hover:text-slate-300 hover:underline decoration-[#00d4aa] underline-offset-4 opacity-90 hover:opacity-100 transition-opacity" href="#">API Documentation</a>
+<a class="font-inter text-sm text-slate-500 hover:text-slate-300 hover:underline decoration-[#00d4aa] underline-offset-4 opacity-90 hover:opacity-100 transition-opacity" href="#">Contact Support</a>
+</nav>
+</div>
+</footer>
+</body></html>

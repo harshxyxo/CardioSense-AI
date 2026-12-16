@@ -1,0 +1,2 @@
+import React from 'react';
+export default function Terms(){return <article style={{maxWidth:900,margin:'40px auto',padding:'0 32px',lineHeight:1.7,color:'#bacac2'}}><h1 style={{color:'#fff'}}>Terms of Service</h1><p>CardioSense AI is an academic demonstration for research and education. Predictions are computational estimates, not diagnoses or clinical advice.</p><p>Do not use outputs for medical, clinical, regulatory, or patient-care decisions. No warranty is provided. Models are trained using public datasets including TDC hERG and ChEMBL.</p></article>}

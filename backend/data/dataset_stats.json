@@ -1,0 +1,15 @@
+{
+  "total": 33419,
+  "toxic": 20443,
+  "safe": 12976,
+  "class_ratio": 0.6117,
+  "per_source": {
+    "hERG_central": 20000,
+    "hERG_Karim": 13419
+  },
+  "splits": {
+    "train": 23393,
+    "test": 5014,
+    "val": 5012
+  }
+}

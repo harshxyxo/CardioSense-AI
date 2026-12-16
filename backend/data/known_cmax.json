@@ -1,0 +1,32 @@
+{
+  "CN(C)CCCc1ccc2c(c1)CCc3ccccc3-2": {
+    "name": "Amitriptyline",
+    "free_cmax_um": 0.036,
+    "source": "Redfern et al., Cardiovasc Res 2003 (PMID: 12650794)"
+  },
+  "COc1ccc(CCN(C)CCCC(C#N)(c2ccc(OC)c(OC)c2)C(C)C)cc1OC": {
+    "name": "Verapamil",
+    "free_cmax_um": 0.081,
+    "source": "Redfern et al., Cardiovasc Res 2003 (PMID: 12650794)"
+  },
+  "COc1ccc(C2Sc3ccccc3N(CCN(C)C)C(=O)C2OC(C)=O)cc1": {
+    "name": "Diltiazem",
+    "free_cmax_um": 0.122,
+    "source": "Redfern et al., Cardiovasc Res 2003 (PMID: 12650794)"
+  },
+  "CN(CCOc1ccc(NS(C)(=O)=O)cc1)CCc1ccc(NS(C)(=O)=O)cc1": {
+    "name": "Dofetilide",
+    "free_cmax_um": 0.002,
+    "source": "Redfern et al., Cardiovasc Res 2003 (PMID: 12650794)"
+  },
+  "CC(=O)Oc1ccccc1C(=O)O": {
+    "name": "Aspirin",
+    "free_cmax_um": 5.5,
+    "source": "Goodman & Gilman's The Pharmacological Basis of Therapeutics, 13th ed."
+  },
+  "COCCc1ccc(OCC(O)CNC(C)C)cc1": {
+    "name": "Metoprolol",
+    "free_cmax_um": 0.34,
+    "source": "Regenthal et al., J Clin Monit Comput 1999 (PMID: 10543412)"
+  }
+}
