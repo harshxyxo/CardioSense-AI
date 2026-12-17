@@ -1,41 +1,58 @@
-import React, { useState } from 'react'
-import { motion } from 'framer-motion'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import apiClient from '../api/client'
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import apiClient from '../api/client';
 
 const PRESETS = [
   { name: 'Aspirin', smiles: 'CC(=O)Oc1ccccc1C(=O)O' },
   { name: 'Metoprolol', smiles: 'CC(C)NCC(O)COc1ccc(CCCOC)cc1' },
-  { name: 'Dofetilide', smiles: 'CN(C)CCc1ccc(NS(=O)(=O)c2ccc(NC(=O)c3cnccn3)cc2)cc1' }
+  { name: 'Terfenadine', smiles: 'C(C)(C)(C)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1' },
 ];
 
 export default function Predict() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [smiles, setSmiles] = useState(searchParams.get('smiles') || '');
-  const [model, setModel] = useState('xgboost');
+  const [model, setModel] = useState('transformer');
   const [confidence, setConfidence] = useState(50);
   const [includeHeatmap, setIncludeHeatmap] = useState(true);
   const [generatePdf, setGeneratePdf] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewSvg, setPreviewSvg] = useState('');
-  const [health,setHealth]=useState<any>(null);
-  const [previewError,setPreviewError]=useState<string|null>(null);
-  const [drawOpen,setDrawOpen]=useState(false);
+  const [health, setHealth] = useState<any>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [drawOpen, setDrawOpen] = useState(false);
 
-  React.useEffect(()=>{apiClient.get('/api/health').then(r=>setHealth(r.data)).catch(()=>setHealth(null))},[]);
+  React.useEffect(() => {
+    apiClient.get('/api/health')
+      .then((response) => {
+        const models = response.data?.models || {};
+        setHealth(response.data);
+        setModel(models.transformer ? 'transformer' : models.rf ? 'rf' : 'xgboost');
+      })
+      .catch(() => {
+        setHealth(null);
+        setModel('rf');
+      });
+  }, []);
 
   React.useEffect(() => {
     if (smiles.trim().length < 2) {
       setPreviewSvg('');
+      setPreviewError(null);
       return;
     }
     const timer = setTimeout(() => {
       apiClient
         .post('/api/structure/image', { smiles })
-        .then((res) => {setPreviewSvg(res.data.svg);setPreviewError(null)})
-        .catch((e) => {setPreviewSvg('');setPreviewError(e.message)});
+        .then((response) => {
+          setPreviewSvg(response.data.svg);
+          setPreviewError(null);
+        })
+        .catch((error) => {
+          setPreviewSvg('');
+          setPreviewError(error.message);
+        });
     }, 500);
     return () => clearTimeout(timer);
   }, [smiles]);
@@ -55,187 +72,175 @@ export default function Predict() {
         window.open(`${apiClient.defaults.baseURL}/api/predict/${data.analysis_id}/pdf`, '_blank');
       }
       navigate(`/results?id=${data.analysis_id}`, { state: { prediction: data } });
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Prediction failed');
+    } catch (error: any) {
+      setErrorMsg(error.message || 'Prediction failed');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
+  const modelOptions = [
+    { key: 'transformer', label: 'Transformer (High Accuracy)' },
+    { key: 'rf', label: 'Random Forest' },
+    { key: 'xgboost', label: 'XGBoost' },
+  ];
+
   return (
-    <>
+    <main className="relative flex-grow bg-surface px-4 py-12 font-body text-on-surface antialiased sm:px-8">
+      <div className="pointer-events-none absolute inset-0 opacity-5" style={{ backgroundImage: 'linear-gradient(to right, #3b4a44 1px, transparent 1px), linear-gradient(to bottom, #3b4a44 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+      <div className="relative z-10 mx-auto grid w-full max-w-[1600px] grid-cols-1 items-stretch gap-8 lg:min-h-[650px] lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+        <section className="flex h-full flex-col space-y-8">
+          <div>
+            <h1 className="mb-2 font-headline text-4xl font-extrabold tracking-tight text-white lg:text-5xl">Chemical Input</h1>
+            <p className="font-body text-sm text-on-surface-variant">Enter SMILES notation or draw structure for toxicity prediction.</p>
+          </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '80rem', margin: '0 auto', padding: '2rem 2rem', height: '100%', position: 'relative' }}>
-      {/* Subtle Micro-Grid Overlay for Background */}
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.05, backgroundImage: "linear-gradient(to right, #3b4a44 1px, transparent 1px), linear-gradient(to bottom, #3b4a44 1px, transparent 1px)", backgroundSize: "24px 24px" }}></div>
-      
-      <div style={{ position: 'relative', zIndex: 10, display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '32px', padding: '32px 48px',width:'100%',maxWidth:1600,margin:'0 auto',boxSizing:'border-box' }}>
-        {/* Left Column: Chemical Input (60%) */}
-        <section style={{ width: '100%', flex: '1 1 60%', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-            <h1 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 800, letterSpacing: '-0.025em', color: '#ffffff', margin: '0 0 0.5rem 0' }}>Chemical Input</h1>
-            <p style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.875rem', margin: 0 }}>Enter SMILES notation or draw structure for toxicity prediction.</p>
-          </motion.div>
-
-          {/* Example Chips */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="flex flex-wrap gap-3">
             {PRESETS.map((preset) => (
-              <button 
+              <button
                 key={preset.name}
+                type="button"
                 onClick={() => setSmiles(preset.smiles)}
-                style={{ backgroundColor: '#25293a', border: '1px solid rgba(59,74,68,0.15)', color: '#46f1c5', fontSize: '0.75rem', fontFamily: '"Inter", sans-serif', padding: '0.5rem 1rem', borderRadius: '9999px', transition: 'background-color 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#2f3445'}
-                onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#25293a'}
+                className="flex items-center gap-2 rounded-full border border-outline-variant/15 bg-surface-container-high px-4 py-2 font-label text-xs text-primary transition-colors hover:bg-surface-container-highest"
               >
-                <span className="material-icons" style={{ fontSize: '16px' }}>science</span> {preset.name}
+                <span className="material-symbols-outlined text-[16px]">science</span>
+                {preset.name}
               </button>
             ))}
-          </motion.div>
+          </div>
 
-          {/* Input Area Glassmorphic Card */}
-          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(133,148,141,0.2)', borderLeft: '1px solid rgba(133,148,141,0.2)', padding: '1.5rem', position: 'relative', overflow: 'hidden', boxShadow: '0px 20px 40px rgba(40,223,181,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <label style={{ fontFamily: '"Manrope", sans-serif', fontSize: '0.875rem', fontWeight: 600, color: '#dee1f7', letterSpacing: '0.025em', textTransform: 'uppercase' }}>SMILES String</label>
-              <button onClick={()=>setDrawOpen(v=>!v)} style={{ color: '#46f1c5', fontSize: '0.875rem', fontFamily: '"Inter", sans-serif', display: 'flex', alignItems: 'center', gap: '0.25rem', transition: 'color 0.2s', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
-                onMouseOver={(e) => e.currentTarget.style.color = '#55fcd0'}
-                onMouseOut={(e) => e.currentTarget.style.color = '#46f1c5'}
-              >
-                <span className="material-icons" style={{ fontSize: '18px' }}>draw</span> Draw Structure
+          <div className="group relative flex flex-1 flex-col overflow-hidden rounded-xl border-l border-t border-outline/20 bg-surface-container-low/70 p-6 shadow-[0px_20px_40px_rgba(40,223,181,0.03)] backdrop-blur-[16px]">
+            <div className="mb-4 flex items-center justify-between">
+              <label htmlFor="smiles-input" className="font-headline text-sm font-semibold uppercase tracking-wide text-inverse-surface">SMILES String</label>
+              <button type="button" onClick={() => setDrawOpen((open) => !open)} className="flex items-center gap-1 font-label text-sm text-primary transition-colors hover:text-primary-fixed">
+                <span className="material-symbols-outlined text-[18px]">draw</span>
+                Draw Structure
               </button>
             </div>
-            
-            <div style={{ position: 'relative' }}>
-              <textarea 
+            <div className="relative">
+              <div className="absolute bottom-0 left-0 top-0 hidden w-[2px] bg-primary transition-all group-focus-within:block" />
+              <textarea
+                id="smiles-input"
                 value={smiles}
-                onChange={e => setSmiles(e.target.value)}
-                style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#2f3445', color: '#55fcd0', fontFamily: 'monospace', fontSize: '0.875rem', borderRadius: '0.5rem', padding: '1rem 1rem 1rem 1.5rem', border: 'none', resize: 'none', height: '8rem', outline: 'none' }}
+                onChange={(event) => setSmiles(event.target.value)}
+                className="h-32 w-full resize-none rounded-lg border-none bg-surface-container-highest p-4 pl-6 font-mono text-sm text-primary-fixed placeholder-outline focus:outline-none focus:ring-0"
                 placeholder="Enter SMILES e.g., CC(=O)OC1=CC=CC=C1C(=O)O"
               />
             </div>
-
-            {/* Molecular Preview Area */}
-            <div style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '0.75rem', fontWeight: 600, color: '#bacac2', letterSpacing: '0.025em', textTransform: 'uppercase', marginBottom: '0.75rem', marginTop: 0 }}>Molecular Preview</h3>
-              {previewError&&<div style={{color:'#ffb4ab',fontSize12,marginBottom:8}}>Invalid SMILES: {previewError}</div>}
-              {drawOpen&&<div style={{height:260,border:'1px solid rgba(59,74,68,.2)',borderRadius:8,marginBottom:12,overflow:'hidden'}} dangerouslySetInnerHTML={{__html:previewSvg}} />}
-              <div style={{ height: drawOpen?'12rem':'12rem', backgroundColor:'#2f3445', borderRadius:'0.5rem',border:'1px solid rgba(59,74,68,.15)',display:'flex',alignItems:'center',justifyContent:'center',position:'relative',overflow:'hidden'}}>
-                <div style={{ position: 'absolute', inset: 0, opacity: 0.2, backgroundImage: "radial-gradient(circle at center, #28dfb5 0%, transparent 60%)" }}></div>
+            <div className="mt-6">
+              <h3 className="mb-3 font-headline text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Molecular Preview</h3>
+              {previewError && <p role="alert" className="mb-3 text-sm text-error">Invalid SMILES: {previewError}</p>}
+              {drawOpen && (
+                <div className="mb-3 h-[260px] overflow-hidden rounded-lg border border-outline-variant/20" aria-label="Expanded molecular structure">
+                  {previewSvg ? (
+                    <div className="flex h-full w-full items-center justify-center p-4" dangerouslySetInnerHTML={{ __html: previewSvg }} />
+                  ) : (
+                    <p className="flex h-full items-center justify-center text-sm text-on-surface-variant">Enter a valid SMILES string to draw its structure.</p>
+                  )}
+                </div>
+              )}
+              <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-lg border border-outline-variant/15 bg-surface-container-highest">
+                <div className="pointer-events-none absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at center, #28dfb5 0%, transparent 60%)' }} />
                 {previewSvg ? (
-                  <div dangerouslySetInnerHTML={{ __html: previewSvg }} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', opacity: 0.9, zIndex: 10, boxSizing: 'border-box' }} />
+                  <div className="z-10 flex h-full w-full items-center justify-center p-4 opacity-90" dangerouslySetInnerHTML={{ __html: previewSvg }} />
                 ) : (
-                  <svg style={{ color: '#46f1c5', stroke: 'currentColor', fill: 'none', zIndex: 10 }} height="120" strokeWidth="2" viewBox="0 0 100 100" width="120">
-                    <polygon points="50,10 90,30 90,70 50,90 10,70 10,30"></polygon>
-                    <line x1="50" x2="50" y1="10" y2="50"></line>
-                    <line x1="10" x2="50" y1="30" y2="50"></line>
-                    <line x1="90" x2="50" y1="30" y2="50"></line>
-                    <circle style={{ fill: '#46f1c5' }} cx="50" cy="50" r="4"></circle>
-                    <circle style={{ fill: '#46f1c5' }} cx="50" cy="10" r="4"></circle>
-                    <circle style={{ fill: '#46f1c5' }} cx="10" cy="30" r="4"></circle>
-                    <circle style={{ fill: '#46f1c5' }} cx="90" cy="30" r="4"></circle>
+                  <svg className="z-10 fill-none text-primary [stroke:currentColor]" height="120" strokeWidth="2" viewBox="0 0 100 100" width="120">
+                    <polygon points="50,10 90,30 90,70 50,90 10,70 10,30" />
+                    <line x1="50" x2="50" y1="10" y2="50" />
+                    <line x1="10" x2="50" y1="30" y2="50" />
+                    <line x1="90" x2="50" y1="30" y2="50" />
+                    <circle className="fill-primary" cx="50" cy="50" r="4" />
+                    <circle className="fill-primary" cx="50" cy="10" r="4" />
+                    <circle className="fill-primary" cx="10" cy="30" r="4" />
+                    <circle className="fill-primary" cx="90" cy="30" r="4" />
                   </svg>
                 )}
               </div>
             </div>
-          </motion.div>
+          </div>
         </section>
 
-        {/* Right Column: Analysis Settings (40%) */}
-        <aside style={{ width: '100%', flex: '1 1 35%', display: 'flex', flexDirection: 'column' }}>
-          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(133,148,141,0.2)', borderLeft: '1px solid rgba(133,148,141,0.2)', padding: '2rem', boxShadow: '0px 20px 40px rgba(40,223,181,0.05)', flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-              <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid rgba(59,74,68,0.15)', paddingBottom: '1rem', margin: 0 }}>
-                <span className="material-icons" style={{ color: '#46f1c5' }}>tune</span> Analysis Settings
+        <aside className="flex h-full flex-col">
+          <div className="flex h-full flex-grow flex-col justify-between rounded-xl border-l border-t border-outline/20 bg-surface-container-low/70 p-8 shadow-[0px_20px_40px_rgba(40,223,181,0.05)] backdrop-blur-[16px]">
+            <div className="space-y-8">
+              <h2 className="flex items-center gap-2 border-b border-outline-variant/15 pb-4 font-headline text-2xl font-bold tracking-tight text-white">
+                <span className="material-symbols-outlined text-primary">tune</span>
+                Analysis Settings
               </h2>
-              
-              {/* Model Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <label style={{ fontFamily: '"Manrope", sans-serif', fontSize: '0.75rem', fontWeight: 600, color: '#bacac2', letterSpacing: '0.025em', textTransform: 'uppercase', display: 'block' }}>Prediction Model</label>
-                <div style={{ position: 'relative' }}>
-                  <select value={model} onChange={e => setModel(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#1a2235', color: '#ffffff', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', borderRadius: '0.5rem', padding: '0.75rem 1rem', appearance: 'none', border: '1px solid rgba(0,212,170,0.3)', outline: 'none', cursor: 'pointer' }}>
-                    <option value="transformer" disabled={!health?.models?.transformer}>Transformer{health?.models?.transformer?'':' (not trained)'}</option>
-                    <option value="rf" disabled={!health?.models?.rf}>Random Forest{health?.models?.rf?'':' (not trained)'}</option>
-                    <option value="xgboost" disabled={!health?.models?.xgboost}>XGBoost{health?.models?.xgboost?'':' (not trained)'}</option>
+              <div className="space-y-3">
+                <label htmlFor="prediction-model" className="block font-headline text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Prediction Model</label>
+                <div className="relative">
+                  <select
+                    id="prediction-model"
+                    value={model}
+                    onChange={(event) => setModel(event.target.value)}
+                    className="w-full cursor-pointer appearance-none rounded-lg border border-primary/40 bg-surface-container-highest p-3 font-body text-sm text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    {modelOptions.map((option) => (
+                      <option key={option.key} value={option.key} disabled={health ? !health.models?.[option.key] : false}>
+                        {option.label}{health && !health.models?.[option.key] ? ' (not trained)' : ''}
+                      </option>
+                    ))}
                   </select>
-                  <div style={{ pointerEvents: 'none', position: 'absolute', right: 0, display: 'flex', alignItems: 'center', padding: '0 0.75rem', color: '#85948d' }}>
-                    <span className="material-icons">expand_more</span>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-outline">
+                    <span className="material-symbols-outlined">expand_more</span>
                   </div>
                 </div>
               </div>
 
-              {/* Confidence Slider */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontFamily: '"Manrope", sans-serif', fontSize: '0.75rem', fontWeight: 600, color: '#bacac2', letterSpacing: '0.025em', textTransform: 'uppercase' }}>Decision Threshold</label>
-                  <span style={{ fontFamily: 'monospace', color: '#46f1c5', fontSize: '0.75rem' }}>{confidence}%</span>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="confidence-threshold" className="font-headline text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Decision Threshold</label>
+                  <span className="font-mono text-xs text-primary">{confidence}%</span>
                 </div>
-                <input 
-                  type="range" min="1" max="99" value={confidence} onChange={e => setConfidence(parseInt(e.target.value))}
-                  style={{ width: '100%', height: '0.25rem', backgroundColor: '#2f3445', borderRadius: '0.5rem', appearance: 'none', outline: 'none', cursor: 'pointer', accentColor: '#46f1c5' }} 
+                <input
+                  id="confidence-threshold"
+                  className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-surface-container-highest accent-primary"
+                  max="100"
+                  min="0"
+                  type="range"
+                  value={confidence}
+                  onChange={(event) => setConfidence(parseInt(event.target.value, 10))}
                 />
               </div>
 
-              {/* Toggles */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingTop: '1rem', borderTop: '1px solid rgba(59,74,68,0.15)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
-                  <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#dee1f7', transition: 'color 0.2s' }}>Include Attention Heatmap</span>
-                  <div style={{ position: 'relative' }}>
-                    <input type="checkbox" checked={includeHeatmap} onChange={() => setIncludeHeatmap(!includeHeatmap)} style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', borderWidth: 0 }}/>
-                    <div style={{ width: '2.5rem', height: '1.25rem', backgroundColor: includeHeatmap ? '#00d4aa' : '#2f3445', borderRadius: '9999px', transition: 'all 0.2s', border: '1px solid rgba(59,74,68,0.2)', position: 'relative' }}>
-                      <div style={{ position: 'absolute', top: '2px', left: includeHeatmap ? '1.25rem' : '2px', backgroundColor: includeHeatmap ? '#00382b' : '#3b4a44', borderRadius: '9999px', height: '1rem', width: '1rem', transition: 'all 0.2s' }}></div>
-                    </div>
+              <div className="space-y-6 border-t border-outline-variant/15 pt-4">
+                <label className="group flex cursor-pointer items-center justify-between">
+                  <span className="font-body text-sm text-inverse-surface transition-colors group-hover:text-white">Include Attention Heatmap</span>
+                  <div className="relative">
+                    <input checked={includeHeatmap} className="peer sr-only" type="checkbox" onChange={() => setIncludeHeatmap((enabled) => !enabled)} />
+                    <div className="relative h-5 w-10 rounded-full border border-outline-variant/20 bg-surface-container-highest transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-on-primary after:transition-all after:content-[''] peer-checked:bg-primary-container peer-checked:after:translate-x-full" />
                   </div>
                 </label>
-                
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
-                  <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#dee1f7', transition: 'color 0.2s' }}>Generate PDF Report</span>
-                  <div style={{ position: 'relative' }}>
-                    <input type="checkbox" checked={generatePdf} onChange={() => setGeneratePdf(!generatePdf)} style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', borderWidth: 0 }}/>
-                    <div style={{ width: '2.5rem', height: '1.25rem', backgroundColor: generatePdf ? '#00d4aa' : '#2f3445', borderRadius: '9999px', transition: 'all 0.2s', border: '1px solid rgba(59,74,68,0.2)', position: 'relative' }}>
-                      <div style={{ position: 'absolute', top: '2px', left: generatePdf ? '1.25rem' : '2px', backgroundColor: generatePdf ? '#00382b' : '#3b4a44', borderRadius: '9999px', height: '1rem', width: '1rem', transition: 'all 0.2s' }}></div>
-                    </div>
+                <label className="group flex cursor-pointer items-center justify-between">
+                  <span className="font-body text-sm text-inverse-surface transition-colors group-hover:text-white">Generate PDF Report</span>
+                  <div className="relative">
+                    <input checked={generatePdf} className="peer sr-only" type="checkbox" onChange={() => setGeneratePdf((enabled) => !enabled)} />
+                    <div className="relative h-5 w-10 rounded-full border border-outline-variant/20 bg-surface-container-highest transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:bg-outline-variant after:transition-all after:content-[''] peer-checked:bg-primary-container peer-checked:after:translate-x-full peer-checked:after:bg-on-primary" />
                   </div>
                 </label>
               </div>
             </div>
 
-            {/* CTA Button */}
-            <div style={{ marginTop: '2.5rem' }}>
-              {errorMsg && (
-                <div style={{ marginBottom: '12px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.4)', color: '#ffb4ab', fontSize: '0.875rem' }}>
-                  {errorMsg}
-                </div>
-              )}
-              <button 
-                onClick={handleAnalyze} 
-                disabled={!smiles || isAnalyzing}
-                style={{ width:'100%', padding:'16px', marginTop:'24px', background:'transparent', border:'1px dashed #00d4aa', color:'#00d4aa', fontSize:'16px', fontWeight:'600', borderRadius:'8px', cursor: (!smiles || isAnalyzing) ? 'not-allowed' : 'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'8px', transition: 'all 0.2s', opacity: (!smiles || isAnalyzing) ? 0.5 : 1 }}
-                onMouseOver={(e:any)=>e.currentTarget.style.backgroundColor='rgba(0,212,170,0.1)'}
-                onMouseOut={(e:any)=>e.currentTarget.style.backgroundColor='transparent'}
+            <div className="mt-10">
+              {errorMsg && <div role="alert" className="mb-3 rounded-lg border border-error/40 bg-error-container/20 px-4 py-3 text-sm text-error">{errorMsg}</div>}
+              <button
+                type="button"
+                onClick={handleAnalyze}
+                disabled={!smiles.trim() || isAnalyzing}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-primary to-primary-container py-4 font-headline text-lg font-bold text-on-primary shadow-[0px_20px_40px_rgba(40,223,181,0.15)] transition-all hover:-translate-y-1 hover:shadow-[0px_20px_40px_rgba(40,223,181,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isAnalyzing ? (
-                  <div style={{ width: '1.25rem', height: '1.25rem', border: '2px solid #0d0d0d', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                  <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
                 ) : (
-                  <><span className="material-icons" style={{ fontSize: '20px' }}>analytics</span> Analyze Toxicity</>
+                  <span className="material-symbols-outlined text-[20px]">analytics</span>
                 )}
+                Analyze Toxicity
               </button>
             </div>
-          </motion.div>
+          </div>
         </aside>
       </div>
-      <footer style={{borderTop:'1px solid rgba(255,255,255,0.08)', padding:'16px 32px', display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:'auto'}}>
-        <div>
-          <span style={{color:'#00d4aa',fontWeight:'700'}}>CardioSense AI</span>
-          <span style={{color:'#8892a4',fontSize:'12px',marginLeft:'12px'}}>
-            © {new Date().getFullYear()} CardioSense AI. Academic research project. For research use only.
-          </span>
-        </div>
-        <div style={{display:'flex',gap:'24px'}}>
-          {['Terms of Service','Privacy Policy','Methodology','Documentation'].map(l=>(
-            <span key={l} style={{color:'#8892a4',fontSize:'12px',cursor:'pointer'}}>{l}</span>
-          ))}
-        </div>
-      </footer>
-    </div>
-    </>
-  )
+    </main>
+  );
 }

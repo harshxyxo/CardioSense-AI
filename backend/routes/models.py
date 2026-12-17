@@ -30,10 +30,27 @@ def get_models_performance(
             models_out[key] = {"status": "not_trained"}
             continue
         entry = data[key]
-        split_metrics = entry.get(split) or entry.get("test")
-        if variant != "none":
-            variants = entry.get("variants") or {}
-            selected = variants.get(variant)
+        variants = entry.get("variants") or {}
+        selected = variants.get(variant) if variant != "none" else None
+        if split == "cv":
+            split_metrics = (
+                selected.get("cv") if isinstance(selected, dict)
+                else entry.get("cv") if variant == "none"
+                else None
+            )
+            if not isinstance(split_metrics, dict) or not split_metrics:
+                models_out[key] = {
+                    "status": "unavailable",
+                    "best_variant": entry.get("best_variant", "class_balanced"),
+                    "metrics": None,
+                    "variants": {
+                        vname: vval.get("cv") if isinstance(vval, dict) else None
+                        for vname, vval in variants.items()
+                    },
+                }
+                continue
+        else:
+            split_metrics = entry.get(split) or entry.get("test")
             if isinstance(selected, dict):
                 split_metrics = selected.get(split) or selected.get("test") or split_metrics
         models_out[key] = {
@@ -41,8 +58,11 @@ def get_models_performance(
             "best_variant": entry.get("best_variant", "class_balanced"),
             "metrics": split_metrics,
             "variants": {
-                vname: (vval.get(split) or vval.get("test")) if isinstance(vval, dict) else None
-                for vname, vval in entry.get("variants", {}).items()
+                vname: (
+                    vval.get("cv") if split == "cv"
+                    else vval.get(split) or vval.get("test")
+                ) if isinstance(vval, dict) else None
+                for vname, vval in variants.items()
             },
         }
         test_auc = (entry.get("test") or {}).get("roc_auc", -1.0)

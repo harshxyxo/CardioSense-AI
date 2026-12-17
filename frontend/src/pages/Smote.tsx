@@ -1,258 +1,218 @@
-import React, { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { PieChart, Pie, Cell, ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { Link, useNavigate } from 'react-router-dom'
-import apiClient from '../api/client'
+import React, { useEffect, useState } from 'react';
+import { Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
+import { Link } from 'react-router-dom';
+import apiClient from '../api/client';
+
+type Method = 'SMOTE' | 'BorderlineSMOTE' | 'ADASYN';
+
+function percentage(part: number, total: number) {
+  return total > 0 ? ((part / total) * 100).toFixed(1) : '0.0';
+}
+
+function scatterPoints(points: any) {
+  if (!Array.isArray(points)) return [];
+  return points.flatMap((point: any) => {
+    const x = Array.isArray(point) ? Number(point[0]) : Number(point?.x);
+    const y = Array.isArray(point) ? Number(point[1]) : Number(point?.y);
+    return Number.isFinite(x) && Number.isFinite(y) ? [{ x, y }] : [];
+  });
+}
 
 export default function Smote() {
-  const navigate=useNavigate();
   const [data, setData] = useState<any>(null);
-  const [method, setMethod] = useState<'SMOTE' | 'BorderlineSMOTE' | 'ADASYN'>('SMOTE');
+  const [method, setMethod] = useState<Method>('SMOTE');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     setErrorMsg(null);
-    apiClient
-      .get('/api/smote-data', { params: { method } })
-      .then((res) => setData(res.data))
-      .catch((err) => setErrorMsg(err.message || 'Failed to load SMOTE data'));
+    setData(null);
+    setIsLoading(true);
+    apiClient.get('/api/smote-data', { params: { method } })
+      .then((response) => {
+        if (active) setData(response.data);
+      })
+      .catch((error) => {
+        if (active) setErrorMsg(error.message || 'Failed to load SMOTE data');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [method]);
 
-  if (errorMsg) return <div style={{ padding: '2rem', color: '#ffb4ab', fontFamily: '"Inter", sans-serif' }}>{errorMsg}</div>;
-  if (!data) return <div style={{ padding: '2rem', color: '#bacac2', fontFamily: '"Inter", sans-serif' }}>Loading balancing data...</div>;
+  if (errorMsg) return <div role="alert" className="m-8 rounded-xl border border-error/40 bg-error-container/20 p-6 font-body text-error">{errorMsg}</div>;
+  if (isLoading || !data) return <div role="status" className="p-8 font-body text-on-surface-variant">Loading balancing data...</div>;
 
-  const before = data?.before_counts ?? data?.before ?? {};
-  const after = data?.after_counts ?? data?.after ?? {};
-  const minorityClass = data?.minority_class || 'safe';
-  const majorityClass = data?.majority_class || 'toxic';
-
-  const beforeToxic = Number(before?.toxic ?? 0);
-  const beforeSafe = Number(before?.safe ?? 0);
-  const beforeTotal = Number(before?.total ?? (beforeToxic + beforeSafe));
-  const beforeToxicPct = before?.toxic_pct ?? (beforeTotal > 0 ? ((beforeToxic / beforeTotal) * 100).toFixed(1) : '0.0');
-
-  const afterToxic = Number(after?.toxic ?? after?.toxic_augmented ?? 0);
-  const afterSafe = Number(after?.safe ?? 0);
-  const afterTotal = Number(after?.total ?? (afterToxic + afterSafe));
-  const afterPct = after?.pct ?? (afterTotal > 0 ? ((afterToxic / afterTotal) * 100).toFixed(1) : '0.0');
+  const before = data.before_counts ?? data.counts_before ?? data.before ?? {};
+  const after = data.after_counts ?? data.counts_after ?? data.after ?? {};
+  const minorityClass = String(data.minority_class || 'safe').toLowerCase();
+  const minorityClassLabel = minorityClass.charAt(0).toUpperCase() + minorityClass.slice(1);
+  const majorityClass = String(data.majority_class || (minorityClass === 'safe' ? 'toxic' : 'safe')).toLowerCase();
+  const beforeSafe = Number(before.safe ?? 0);
+  const beforeToxic = Number(before.toxic ?? 0);
+  const beforeTotal = Number(before.total ?? beforeSafe + beforeToxic);
+  const afterSafe = Number(after.safe ?? 0);
+  const afterToxic = Number(after.toxic ?? after.toxic_augmented ?? 0);
+  const afterTotal = Number(after.total ?? afterSafe + afterToxic);
+  const beforeToxicPct = Number(percentage(beforeToxic, beforeTotal));
   const afterMinority = minorityClass === 'safe' ? afterSafe : afterToxic;
-  const afterMajority = minorityClass === 'toxic' ? afterSafe : afterToxic;
-
-  const toScatter = (arr: any) =>
-    Array.isArray(arr)
-      ? arr.map((pt: any) => (Array.isArray(pt) ? { x: Number(pt[0] ?? 0), y: Number(pt[1] ?? 0) } : { x: Number(pt?.x ?? 0), y: Number(pt?.y ?? 0) }))
-      : [];
-
-  const safeData = toScatter(data?.original_safe);
-  const toxicData = toScatter(data?.original_toxic);
-  const synthData = toScatter(data?.synthetic_safe ?? data?.synthetic_toxic);
-
-  const dataBefore = [
-    { name: 'Toxic', value: beforeToxic },
-    { name: 'Safe', value: beforeSafe }
+  const afterMajority = majorityClass === 'safe' ? afterSafe : afterToxic;
+  const afterMinorityPct = Number(percentage(afterMinority, afterTotal));
+  const safeData = scatterPoints(data.original_safe);
+  const toxicData = scatterPoints(data.original_toxic);
+  const syntheticData = scatterPoints(data.synthetic_safe);
+  const methods: { value: Method; label: string }[] = [
+    { value: 'SMOTE', label: 'SMOTE' },
+    { value: 'BorderlineSMOTE', label: 'Borderline' },
+    { value: 'ADASYN', label: 'ADASYN' },
   ];
-
-  const dataAfter = [
-    { name: `${minorityClass.charAt(0).toUpperCase()+minorityClass.slice(1)} (Augmented)`, value: afterMinority },
-    { name: `${majorityClass.charAt(0).toUpperCase()+majorityClass.slice(1)}`, value: afterMajority }
-  ];
-
   const renderCustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div style={{ backgroundColor: '#2f3445', border: '1px solid rgba(59,74,68,0.3)', padding: '0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', zIndex: 50 }}>
-           <p style={{ color: '#ffffff', margin: 0 }}>{payload[0].name}</p>
-           <p style={{ color: '#bacac2', margin: 0 }}>Count: {payload[0].value.toLocaleString()}</p>
-        </div>
-      );
-    }
-    return null;
+    if (!active || !payload?.length) return null;
+    const item = payload[0];
+    return (
+      <div className="z-50 rounded border border-outline-variant/30 bg-surface-container-highest p-2 text-xs">
+        <p className="text-on-surface">{item.name}</p>
+        <p className="text-on-surface-variant">Count: {Number(item.value).toLocaleString()}</p>
+      </div>
+    );
   };
-
   const scatterTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div style={{ backgroundColor: '#2f3445', border: '1px solid rgba(59,74,68,0.3)', padding: '0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', color: '#ffffff', zIndex: 50 }}>
-           [{payload[0].value.toFixed(2)}, {payload[1].value.toFixed(2)}]
-        </div>
-      );
-    }
-    return null;
+    const point = payload?.[0]?.payload;
+    if (!active || !point) return null;
+    return <div className="rounded border border-outline-variant/30 bg-surface-container-highest p-2 text-xs text-on-surface">[{point.x.toFixed(2)}, {point.y.toFixed(2)}]</div>;
   };
-
-
 
   return (
-    <div style={{ flex: 1, padding: '2.5rem 3rem 6rem', margin: '0 auto', maxWidth: '80rem', width: '100%', display: 'flex', flexDirection: 'column', gap: '2.5rem', boxSizing: 'border-box' }}>
-      
-      <header style={{ marginBottom: '1.5rem', borderBottom: '1px solid rgba(59,74,68,0.2)', paddingBottom: '1rem' }}>
-        <h1 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '2.25rem', fontWeight: 800, letterSpacing: '-0.025em', color: '#ffffff', marginBottom: '0.5rem', margin: '0 0 0.5rem 0' }}>Synthetic Minority Over-sampling</h1>
-        <p style={{ color: '#bacac2', maxWidth: '42rem', fontSize: '1.125rem', fontFamily: '"Inter", sans-serif', margin: 0 }}>Balancing cardiovascular toxicity datasets to mitigate predictive model bias.</p>
+    <div className="relative z-10 flex min-w-0 flex-1 flex-col p-8 lg:p-12">
+      <header className="mb-12 border-b border-outline-variant/20 pb-4">
+        <h1 className="mb-2 font-headline text-4xl font-bold tracking-tight text-white">Synthetic Minority Over-sampling</h1>
+        <p className="max-w-2xl font-body text-lg text-on-surface-variant">Balancing cardiovascular toxicity datasets to mitigate predictive model bias.</p>
       </header>
 
-      {/* Dashboard Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '2rem', alignItems: 'flex-start' }}>
-        
-        {/* Left Panel: Before SMOTE */}
-        <div style={{ gridColumn: 'span 3 / span 3', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 20px 40px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-              <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.125rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>Before SMOTE</h2>
-              <span style={{ padding: '0.25rem 0.625rem', borderRadius: '9999px', backgroundColor: '#2f3445', fontSize: '0.75rem', fontWeight: 500, color: '#85948d' }}>Imbalanced</span>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="flex flex-col gap-6 lg:col-span-3">
+          <div className="glass-panel primary-glow rounded-xl p-6">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="font-headline text-lg font-semibold text-on-surface">Before SMOTE</h2>
+              <span className="rounded-full bg-surface-container-highest px-2.5 py-1 text-xs font-medium text-outline">Imbalanced</span>
             </div>
-            
-            {/* Recharts Pie Chart wrapping donut style */}
-            <div style={{ position: 'relative', width: '12rem', height: '12rem', margin: '0 auto 2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-               <ResponsiveContainer width="100%" height="100%">
-                 <PieChart>
-                   <Pie data={dataBefore} innerRadius={60} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
-                     <Cell fill="#ffb4ab" />
-                     <Cell fill="#2b3040" />
-                   </Pie>
-                   <Tooltip content={renderCustomTooltip} />
-                 </PieChart>
-               </ResponsiveContainer>
-               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', pointerEvents: 'none' }}>
-                 <span style={{ fontSize: '1.5rem', fontWeight: 700, fontFamily: '"Manrope", sans-serif', color: '#ffffff' }}>{beforeToxicPct}%</span>
-                 <span style={{ fontSize: '0.75rem', color: '#ffb4ab', fontWeight: 500 }}>Toxic</span>
-               </div>
+            <div className="relative mx-auto mb-8 flex h-48 w-48 items-center justify-center">
+              <svg className="-rotate-90" viewBox="0 0 100 100" aria-label={`${beforeToxicPct}% toxic before balancing`}>
+                <circle cx="50" cy="50" r="40" fill="transparent" stroke="#2b3040" strokeWidth="12" />
+                <circle className="transition-all duration-1000" cx="50" cy="50" r="40" fill="transparent" stroke="#ffb4ab" strokeDasharray="251.2" strokeDashoffset={251.2 * (1 - beforeToxicPct / 100)} strokeWidth="12" />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="font-headline text-2xl font-bold text-white">{beforeToxicPct.toFixed(1)}%</span>
+                <span className="text-xs font-medium text-error">Toxic</span>
+              </div>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: 'rgba(47, 52, 69, 0.5)', border: '1px solid rgba(59,74,68,0.1)' }}>
-                <span style={{ fontSize: '0.875rem', color: '#bacac2' }}>Total Samples</span>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#ffffff' }}>{beforeTotal.toLocaleString()}</span>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/10 bg-surface-container-highest/50 p-3">
+                <span className="text-sm text-on-surface-variant">Total Samples</span>
+                <span className="font-headline font-semibold text-white">{beforeTotal.toLocaleString()}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: 'rgba(47, 52, 69, 0.5)', border: '1px solid rgba(59,74,68,0.1)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#e2e2e9' }}></div>
-                  <span style={{ fontSize: '0.875rem', color: '#bacac2' }}>Safe</span>
-                </div>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#ffffff' }}>{beforeSafe.toLocaleString()}</span>
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/10 bg-surface-container-highest/50 p-3">
+                <div className="flex items-center gap-2"><div className="h-2 w-2 rounded-full bg-inverse-on-surface" /><span className="text-sm text-on-surface-variant">Safe</span></div>
+                <span className="font-headline font-semibold text-white">{beforeSafe.toLocaleString()}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: 'rgba(47, 52, 69, 0.5)', border: '1px solid rgba(59,74,68,0.1)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#ffb4ab' }}></div>
-                  <span style={{ fontSize: '0.875rem', color: '#bacac2' }}>Toxic</span>
-                </div>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#ffb4ab' }}>{beforeToxic.toLocaleString()}</span>
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/10 bg-surface-container-highest/50 p-3">
+                <div className="flex items-center gap-2"><div className="h-2 w-2 rounded-full bg-error" /><span className="text-sm text-on-surface-variant">Toxic</span></div>
+                <span className="font-headline font-semibold text-error">{beforeToxic.toLocaleString()}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Center Panel: PCA Scatter Plot */}
-        <div style={{ gridColumn: 'span 6 / span 6', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 20px 40px rgba(0,0,0,0.2)', borderRadius: '0.75rem', padding: '1.5rem', height: '100%', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
-            {/* Controls Overlay */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', position: 'relative', zIndex: 10 }}>
-              <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.125rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>2D PCA Reduction</h2>
-              <div style={{ display: 'flex', padding: '0.25rem', backgroundColor: '#2f3445', borderRadius: '0.5rem', border: '1px solid rgba(59,74,68,0.2)' }}>
-                <button onClick={()=>setMethod('SMOTE')} style={{ padding: '0.375rem 1rem', borderRadius: '0.375rem', backgroundColor: method==='SMOTE'?'rgba(70,241,197,0.1)':'transparent', color: method==='SMOTE'?'#46f1c5':'#bacac2', fontSize: '0.875rem', fontWeight: 500, border: 'none',cursor:'pointer' }}>SMOTE</button>
-                <button onClick={()=>setMethod('BorderlineSMOTE')} style={{ padding: '0.375rem 1rem', borderRadius: '0.375rem', backgroundColor: method==='BorderlineSMOTE'?'rgba(70,241,197,0.1)':'transparent', color: method==='BorderlineSMOTE'?'#46f1c5':'#bacac2', fontSize: '0.875rem', fontWeight: 500, border: 'none',cursor:'pointer' }}>Borderline</button>
-                <button onClick={()=>setMethod('ADASYN')} style={{ padding: '0.375rem 1rem', borderRadius: '0.375rem', backgroundColor: method==='ADASYN'?'rgba(70,241,197,0.1)':'transparent', color: method==='ADASYN'?'#46f1c5':'#bacac2', fontSize: '0.875rem', fontWeight: 500, border: 'none',cursor:'pointer' }}>ADASYN</button>
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-6">
+          <div className="glass-panel relative flex h-full flex-col overflow-hidden rounded-xl p-6">
+            <div className="relative z-10 mb-6 flex flex-wrap items-center justify-between gap-4">
+              <h2 className="font-headline text-lg font-semibold text-on-surface">2D PCA Reduction</h2>
+              <div className="flex rounded-lg border border-outline-variant/20 bg-surface-container-highest p-1">
+                {methods.map(({ value, label }) => (
+                  <button key={value} type="button" onClick={() => setMethod(value)} aria-pressed={method === value} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${method === value ? 'bg-primary/10 text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}>
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
-            
-            {/* Recharts Scatter Plot */}
-            <div style={{ flex: 1, position: 'relative', minHeight: '400px', border: '1px solid rgba(59,74,68,0.1)', borderRadius: '0.5rem', backgroundColor: 'rgba(9, 14, 28, 0.5)', marginTop: '1rem', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.5rem' }}>
-              <ResponsiveContainer width="100%" height={280}>
-                <ScatterChart margin={{top:10,right:10,bottom:30,left:10}}>
-                  <XAxis type="number" dataKey="x" name="PC1" domain={['auto','auto']} tickFormatter={(v)=>Number(v).toFixed(2)} label={{value:'Principal Component 1',position:'insideBottom',offset:-15,fill:'#8892a4',fontSize:11}} tick={{fill:'#8892a4',fontSize:10}} />
-                  <YAxis type="number" dataKey="y" name="PC2" domain={['auto','auto']} tickFormatter={(v)=>Number(v).toFixed(2)} label={{value:'Principal Component 2',angle:-90,position:'insideLeft',fill:'#8892a4',fontSize:11}} tick={{fill:'#8892a4',fontSize:10}} />
-                  <ZAxis range={[20,20]} />
-                  <Tooltip cursor={{strokeDasharray:'3 3'}} />
-                  <Scatter name="Original Safe" data={safeData} fill="#4a9eff" opacity={0.7} />
-                  <Scatter name="Original Toxic" data={toxicData} fill="#ff4757" opacity={0.9} />
-                  <Scatter name={`Synthetic ${minorityClass.charAt(0).toUpperCase()+minorityClass.slice(1)}`} data={synthData} fill="#ffa502" opacity={0.8} fillOpacity={0.5} />
-                </ScatterChart>
-              </ResponsiveContainer>
+            <div className="relative mt-4 flex min-h-[400px] flex-1 items-center justify-center overflow-hidden rounded-lg border border-outline-variant/10 bg-surface-container-lowest/50 p-2">
+              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#2b3040_1px,transparent_1px),linear-gradient(to_bottom,#2b3040_1px,transparent_1px)] bg-[size:40px_40px] opacity-20" />
+              {safeData.length + toxicData.length + syntheticData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={360}>
+                  <ScatterChart margin={{ top: 10, right: 10, bottom: 30, left: 10 }}>
+                    <XAxis type="number" dataKey="x" name="PC1" domain={['auto', 'auto']} tickFormatter={(value) => Number(value).toFixed(2)} label={{ value: 'Principal Component 1', position: 'insideBottom', offset: -15, fill: '#8892a4', fontSize: 11 }} tick={{ fill: '#8892a4', fontSize: 10 }} />
+                    <YAxis type="number" dataKey="y" name="PC2" domain={['auto', 'auto']} tickFormatter={(value) => Number(value).toFixed(2)} label={{ value: 'Principal Component 2', angle: -90, position: 'insideLeft', fill: '#8892a4', fontSize: 11 }} tick={{ fill: '#8892a4', fontSize: 10 }} />
+                    <ZAxis range={[20, 20]} />
+                    <Tooltip cursor={{ strokeDasharray: '3 3' }} content={scatterTooltip} />
+                    <Scatter name="Original Safe" data={safeData} fill="#4a9eff" opacity={0.7} />
+                    <Scatter name="Original Toxic" data={toxicData} fill="#ff4757" opacity={0.9} />
+                    <Scatter name={`Synthetic ${minorityClassLabel}`} data={syntheticData} fill="#ffa502" opacity={0.8} />
+                  </ScatterChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="relative text-sm text-on-surface-variant">PCA points are unavailable for this balancing method.</p>
+              )}
             </div>
-            
-            {/* Legend */}
-            <div style={{ display: 'flex', gap: '1.5rem', marginTop: '1.5rem', justifyContent: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ width: '0.625rem', height: '0.625rem', borderRadius: '50%', backgroundColor: '#e2e2e9' }}></div>
-                <span style={{ fontSize: '0.75rem', color: '#bacac2', fontWeight: 500 }}>Original Safe</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ width: '0.625rem', height: '0.625rem', borderRadius: '50%', backgroundColor: '#ffb4ab' }}></div>
-                <span style={{ fontSize: '0.75rem', color: '#bacac2', fontWeight: 500 }}>Original Toxic</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ width: '0.625rem', height: '0.625rem', borderRadius: '50%', border: '2px solid #46f1c5', backgroundColor: 'transparent' }}></div>
-                <span style={{ fontSize: '0.75rem', color: '#bacac2', fontWeight: 500 }}>Synthetic {minorityClass.charAt(0).toUpperCase()+minorityClass.slice(1)}</span>
-              </div>
+            <div className="mt-6 flex flex-wrap justify-center gap-6">
+              <div className="flex items-center gap-2"><div className="h-2.5 w-2.5 rounded-full bg-inverse-on-surface" /><span className="text-xs font-medium text-on-surface-variant">Original Safe</span></div>
+              <div className="flex items-center gap-2"><div className="h-2.5 w-2.5 rounded-full bg-error" /><span className="text-xs font-medium text-on-surface-variant">Original Toxic</span></div>
+              <div className="flex items-center gap-2"><div className="h-2.5 w-2.5 rounded-full border-2 border-tertiary-container bg-transparent" /><span className="text-xs font-medium text-on-surface-variant">Synthetic {minorityClassLabel}</span></div>
             </div>
           </div>
         </div>
 
-        {/* Right Panel: After SMOTE */}
-        <div style={{ gridColumn: 'span 3 / span 3', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', position: 'relative', overflow: 'hidden', boxShadow: '0px 20px 40px rgba(40,223,181,0.05)' }}>
-            {/* Subtle gradient glow */}
-            <div style={{ position: 'absolute', top: '-6rem', right: '-6rem', width: '12rem', height: '12rem', backgroundColor: 'rgba(70,241,197,0.1)', borderRadius: '50%', filter: 'blur(48px)', pointerEvents: 'none' }}></div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', position: 'relative', zIndex: 10 }}>
-              <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.125rem', fontWeight: 600, color: '#46f1c5', margin: 0 }}>After SMOTE</h2>
-              <span style={{ padding: '0.25rem 0.625rem', borderRadius: '9999px', backgroundColor: 'rgba(70,241,197,0.1)', color: '#46f1c5', border: '1px solid rgba(70,241,197,0.2)', fontSize: '0.75rem', fontWeight: 500 }}>Balanced</span>
+        <div className="flex flex-col gap-6 lg:col-span-3">
+          <div className="glass-panel primary-glow relative overflow-hidden rounded-xl p-6">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+            <div className="relative z-10 mb-6 flex items-center justify-between">
+              <h2 className="font-headline text-lg font-semibold text-primary">After SMOTE</h2>
+              <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Balanced</span>
             </div>
-            
-            {/* Recharts Pie Chart */}
-            <div style={{ position: 'relative', width: '12rem', height: '12rem', margin: '0 auto 2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-               <ResponsiveContainer width="100%" height="100%">
-                 <PieChart style={{ filter: "drop-shadow(0px 0px 15px rgba(70,241,197,0.2))" }}>
-                   <Pie data={dataAfter} innerRadius={60} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
-                     <Cell fill="#46f1c5" />
-                     <Cell fill="#2b3040" />
-                   </Pie>
-                   <Tooltip content={renderCustomTooltip} />
-                 </PieChart>
-               </ResponsiveContainer>
-               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', pointerEvents: 'none' }}>
-                 <span style={{ fontSize: '1.5rem', fontWeight: 700, fontFamily: '"Manrope", sans-serif', color: '#46f1c5' }}>{afterPct}%</span>
-                 <span style={{ fontSize: '0.75rem', color: '#00d4aa', fontWeight: 500 }}>Distribution</span>
-               </div>
+            <div className="relative mx-auto mb-8 flex h-48 w-48 items-center justify-center">
+              <svg className="drop-shadow-[0_0_15px_rgba(70,241,197,0.2)] -rotate-90" viewBox="0 0 100 100" aria-label={`${afterMinorityPct}% minority class after balancing`}>
+                <circle cx="50" cy="50" r="40" fill="transparent" stroke="#2b3040" strokeWidth="12" />
+                <circle className="transition-all duration-1000" cx="50" cy="50" r="40" fill="transparent" stroke="url(#smote-primary-gradient)" strokeDasharray="251.2" strokeDashoffset={251.2 * (1 - afterMinorityPct / 100)} strokeWidth="12" />
+                <defs>
+                  <linearGradient id="smote-primary-gradient" x1="0%" x2="100%" y1="0%" y2="100%">
+                    <stop offset="0%" stopColor="#46f1c5" />
+                    <stop offset="100%" stopColor="#00d4aa" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="font-headline text-2xl font-bold text-primary">{afterMinorityPct.toFixed(1)}%</span>
+                <span className="text-xs font-medium text-primary-container">{minorityClassLabel} distribution</span>
+              </div>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', position: 'relative', zIndex: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: 'rgba(47, 52, 69, 0.8)', border: '1px solid rgba(70,241,197,0.2)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                <span style={{ fontSize: '0.875rem', color: '#bacac2' }}>Total Samples</span>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#ffffff' }}>{afterTotal.toLocaleString()}</span>
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-surface-container-highest/80 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                <span className="text-sm text-on-surface-variant">Total Samples</span>
+                <span className="font-headline font-semibold text-white">{afterTotal.toLocaleString()}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: 'rgba(47, 52, 69, 0.8)', border: '1px solid rgba(59,74,68,0.2)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#e2e2e9' }}></div>
-                  <span style={{ fontSize: '0.875rem', color: '#bacac2' }}>Safe</span>
-                </div>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#ffffff' }}>{afterSafe.toLocaleString()}</span>
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-highest/80 p-3">
+                <div className="flex items-center gap-2"><div className="h-2 w-2 rounded-full bg-inverse-on-surface" /><span className="text-sm capitalize text-on-surface-variant">{majorityClass}</span></div>
+                <span className="font-headline font-semibold text-white">{afterMajority.toLocaleString()}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid rgba(70,241,197,0.2)', backgroundImage: 'linear-gradient(to right, rgba(47,52,69,0.8), rgba(70,241,197,0.05))' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#46f1c5', boxShadow: '0 0 8px rgba(70,241,197,0.8)' }}></div>
-                  <span style={{ fontSize: '0.875rem', color: '#46f1c5' }}>{minorityClass.charAt(0).toUpperCase()+minorityClass.slice(1)} (Augmented)</span>
-                </div>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 600, color: '#46f1c5' }}>{afterToxic.toLocaleString()}</span>
+              <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-gradient-to-r from-surface-container-highest to-primary/5 p-3">
+                <div className="flex items-center gap-2"><div className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_rgba(70,241,197,0.8)]" /><span className="text-sm text-primary">{minorityClassLabel} (Augmented)</span></div>
+                <span className="font-headline font-semibold text-primary">{afterMinority.toLocaleString()}</span>
               </div>
             </div>
           </div>
-          
-          {/* Action Card */}
-          <Link to={`/dashboard/performance?variant=${encodeURIComponent(method)}`} style={{ textDecoration: 'none' }}>
-            <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '1.25rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', border: '1px solid rgba(59,74,68,0.3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', marginTop: '1.5rem', transition: 'background-color 0.2s', boxSizing: 'border-box' }}
-               onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#25293a'}
-               onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'rgba(22, 27, 43, 0.7)'}
-            >
-              <div>
-                <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '0.875rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>Apply Model Training</h3>
-                <p style={{ fontSize: '0.75rem', color: '#85948d', marginTop: '0.25rem', margin: '0.25rem 0 0 0' }}>Use balanced dataset</p>
-              </div>
-              <span className="material-icons" style={{ color: '#85948d', transition: 'color 0.2s, transform 0.2s' }}>arrow_forward</span>
+
+          <Link to={`/dashboard/performance?variant=${encodeURIComponent(method)}`} className="group glass-panel flex items-center justify-between rounded-xl border border-outline-variant/30 p-5 transition-colors hover:bg-surface-container-high">
+            <div>
+              <h3 className="font-headline text-sm font-semibold text-white transition-colors group-hover:text-primary">Apply Model Training</h3>
+              <p className="mt-1 text-xs text-outline">Use balanced dataset</p>
             </div>
+            <span className="material-symbols-outlined text-outline transition duration-200 group-hover:translate-x-1 group-hover:text-primary">arrow_forward</span>
           </Link>
-          
         </div>
       </div>
     </div>
-  )
+  );
 }

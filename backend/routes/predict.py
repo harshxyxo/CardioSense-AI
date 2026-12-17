@@ -34,6 +34,11 @@ def predict_toxicity(req: PredictRequest, request: Request):
         raise HTTPException(status_code=422, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
+    except (ImportError, OSError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Requested model or its dependencies are unavailable: {e}",
+        ) from e
 
     analysis_id = f"TX-{uuid.uuid4().hex[:8].upper()}"
     timestamp = datetime.now(timezone.utc).isoformat()

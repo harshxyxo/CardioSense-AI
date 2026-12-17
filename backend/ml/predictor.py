@@ -40,9 +40,11 @@ class RealPredictor:
 
         # Check transformer availability
         self.transformer_dir = MODELS_DIR / "chemberta_herg"
-        self.transformer_ready = (self.transformer_dir / "config.json").exists()
         self._tf_model = None
         self._tf_tokenizer = None
+        self.transformer_ready, self.transformer_unavailable_reason = (
+            self._check_transformer_availability()
+        )
 
         # SHAP TreeExplainer (lazy or on init)
         self._xgb_explainer = shap.TreeExplainer(self.xgb_model) if self.xgb_model is not None else None
@@ -54,18 +56,46 @@ class RealPredictor:
             return joblib.load(path)
         return None
 
-    def _load_transformer(self):
-        if not self.transformer_ready:
-            raise RuntimeError("transformer: not_trained")
-        if self._tf_model is None:
+    def _check_transformer_availability(self) -> tuple[bool, Optional[str]]:
+        required_files = ["config.json"]
+        missing_files = [name for name in required_files if not (self.transformer_dir / name).is_file()]
+        weight_files = ("model.safetensors", "pytorch_model.bin")
+        tokenizer_files = ("tokenizer.json", "vocab.json", "vocab.txt", "spiece.model")
+        if not any((self.transformer_dir / name).is_file() for name in weight_files):
+            missing_files.append("model.safetensors or pytorch_model.bin")
+        if not any((self.transformer_dir / name).is_file() for name in tokenizer_files):
+            missing_files.append("tokenizer files")
+        if missing_files:
+            return False, f"Transformer artifacts unavailable; missing: {', '.join(missing_files)}"
+
+        try:
             import torch
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        except (ImportError, OSError, RuntimeError) as exc:
+            return False, f"Transformer dependencies unavailable: {type(exc).__name__}: {exc}"
+        return True, None
 
-            self._tf_tokenizer = AutoTokenizer.from_pretrained(self.transformer_dir)
-            self._tf_model = AutoModelForSequenceClassification.from_pretrained(
-                self.transformer_dir, output_attentions=True
+    def _load_transformer(self):
+        if not self.transformer_ready:
+            raise RuntimeError(
+                self.transformer_unavailable_reason or "Transformer model is unavailable."
             )
-            self._tf_model.eval()
+        if self._tf_model is None:
+            try:
+                import torch
+                from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+                self._tf_tokenizer = AutoTokenizer.from_pretrained(self.transformer_dir)
+                self._tf_model = AutoModelForSequenceClassification.from_pretrained(
+                    self.transformer_dir, output_attentions=True
+                )
+                self._tf_model.eval()
+            except (ImportError, OSError, RuntimeError) as exc:
+                self.transformer_ready = False
+                self.transformer_unavailable_reason = (
+                    f"Transformer model could not be loaded: {type(exc).__name__}: {exc}"
+                )
+                raise RuntimeError(self.transformer_unavailable_reason) from exc
         return self._tf_model, self._tf_tokenizer
 
     @staticmethod
@@ -128,7 +158,7 @@ class RealPredictor:
             except Exception:
                 pass
 
-        # Fallback: RDKit Crippen atom contributions (lipophilicity + molar refractivity proxy)
+        # Fallback: absolute RDKit Crippen logP atom contributions (lipophilicity proxy)
         contribs = Crippen._GetAtomContribs(mol)
         raw = np.array([abs(c[0]) for c in contribs], dtype=float)
         if raw.max() > raw.min():

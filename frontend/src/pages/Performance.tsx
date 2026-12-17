@@ -1,264 +1,337 @@
-import React, { useEffect, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import apiClient from '../api/client'
-import { useSearchParams } from 'react-router-dom'
+import React, { useEffect, useMemo, useState } from 'react';
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useSearchParams } from 'react-router-dom';
+import apiClient from '../api/client';
+
+type Split = 'train' | 'test' | 'cv';
+type Variant = 'none' | 'SMOTE' | 'BorderlineSMOTE' | 'ADASYN';
+
+const MODEL_CARDS = [
+  { id: 'transformer', label: 'Transformer', icon: 'memory' },
+  { id: 'xgboost', label: 'XGBoost', icon: 'account_tree' },
+  { id: 'rf', label: 'Random Forest', icon: 'park' },
+];
+const METRICS = [
+  ['accuracy', 'Accuracy'],
+  ['roc_auc', 'ROC-AUC'],
+  ['f1', 'F1 Score'],
+  ['precision', 'Precision'],
+  ['recall', 'Recall'],
+];
+const VARIANTS: Variant[] = ['none', 'SMOTE', 'BorderlineSMOTE', 'ADASYN'];
+
+function getModelMetrics(payload: any, id: string) {
+  const model = payload?.models?.[id];
+  return model?.status === 'trained' && model.metrics && typeof model.metrics === 'object'
+    ? model.metrics
+    : {};
+}
+
+function getRocPoints(metrics: any): { fpr: number; tpr: number }[] {
+  const fpr = Array.isArray(metrics?.roc_curve?.fpr) ? metrics.roc_curve.fpr : [];
+  const tpr = Array.isArray(metrics?.roc_curve?.tpr) ? metrics.roc_curve.tpr : [];
+  return fpr.flatMap((x: number, index: number) => (
+    Number.isFinite(x) && Number.isFinite(tpr[index]) ? [{ fpr: x, tpr: tpr[index] }] : []
+  ));
+}
+
+function getWinningModel(payload: any) {
+  const ranked = MODEL_CARDS
+    .map(({ id }) => ({ id, auc: getModelMetrics(payload, id).roc_auc }))
+    .filter((model) => typeof model.auc === 'number' && Number.isFinite(model.auc))
+    .sort((a, b) => b.auc - a.auc);
+
+  if (ranked.length < 2) return { id: null, comparable: true };
+  const gap = ranked[0].auc - ranked[1].auc;
+  return gap > 0.005
+    ? { id: ranked[0].id, comparable: false }
+    : { id: null, comparable: true };
+}
+
+function interpolate(points: { fpr: number; tpr: number }[], x: number) {
+  if (!points.length) return undefined;
+  if (x <= points[0].fpr) return points[0].tpr;
+  for (let index = 1; index < points.length; index += 1) {
+    const right = points[index];
+    if (x <= right.fpr) {
+      const left = points[index - 1];
+      const width = right.fpr - left.fpr;
+      if (width === 0) return right.tpr;
+      return left.tpr + ((x - left.fpr) / width) * (right.tpr - left.tpr);
+    }
+  }
+  return points[points.length - 1].tpr;
+}
 
 export default function Performance() {
   const [data, setData] = useState<any>(null);
-  const [split, setSplit] = useState<'train' | 'test' | 'cv'>('test');
+  const [testData, setTestData] = useState<any>(null);
+  const [split, setSplit] = useState<Split>('test');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [params]=useSearchParams();
-  const variantParam=params.get('variant');
-  const [variant,setVariant]=useState(variantParam==='none'||variantParam==='SMOTE'||variantParam==='BorderlineSMOTE'||variantParam==='ADASYN'?variantParam:'none');
+  const [isLoading, setIsLoading] = useState(true);
+  const [cvAvailability, setCvAvailability] = useState<Record<string, boolean>>({});
+  const [params] = useSearchParams();
+  const variantParam = params.get('variant');
+  const [variant, setVariant] = useState<Variant>(
+    VARIANTS.includes(variantParam as Variant) ? variantParam as Variant : 'none',
+  );
 
   useEffect(() => {
+    let active = true;
     setErrorMsg(null);
-    apiClient
-      .get('/api/models/performance', { params: { split, variant } })
-      .then((res) => setData(res.data))
-      .catch((err) => setErrorMsg(err.message || 'Failed to load performance metrics'));
-  }, [split,variant]);
+    setIsLoading(true);
+    setData(null);
 
-  if (errorMsg) return <div style={{ padding: '2rem', color: '#ffb4ab' }}>{errorMsg}</div>;
-  if (!data) return <div style={{ padding: '2rem', color: '#bacac2' }}>Loading performance metrics...</div>;
+    const getMetrics = (requestedSplit: Split) => apiClient.get('/api/models/performance', {
+      params: { split: requestedSplit, variant },
+    });
 
-  const models = data?.models && typeof data.models === 'object' ? data.models : {};
-  const metricsFor = (name: string) => {
-    const model = models[name];
-    return model?.status === 'trained' && model.metrics && typeof model.metrics === 'object'
-      ? model.metrics
-      : {};
+    const loadMetrics = async () => {
+      try {
+        if (split === 'test') {
+          const response = await getMetrics('test');
+          if (!active) return;
+          setData(response.data);
+          setTestData(response.data);
+          setCvAvailability({});
+          return;
+        }
+
+        const [selectedResponse, testResponse] = await Promise.all([
+          getMetrics(split),
+          getMetrics('test'),
+        ]);
+        if (!active) return;
+
+        setData(selectedResponse.data);
+        setTestData(testResponse.data);
+        if (split === 'cv') {
+          const availability: Record<string, boolean> = {};
+          MODEL_CARDS.forEach(({ id }) => {
+            const cvMetrics = getModelMetrics(selectedResponse.data, id);
+            const testMetrics = getModelMetrics(testResponse.data, id);
+            availability[id] = Object.keys(cvMetrics).length > 0
+              && JSON.stringify(cvMetrics) !== JSON.stringify(testMetrics);
+          });
+          setCvAvailability(availability);
+        } else {
+          setCvAvailability({});
+        }
+      } catch (error: any) {
+        if (active) setErrorMsg(error.message || 'Failed to load performance metrics');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    loadMetrics();
+    return () => {
+      active = false;
+    };
+  }, [split, variant]);
+
+  const winningModel = useMemo(() => getWinningModel(testData), [testData]);
+  const metricsFor = (id: string) => {
+    if (split === 'cv' && !cvAvailability[id]) return {};
+    return getModelMetrics(data, id);
   };
-  const tfMetrics = metricsFor('transformer');
-  const xgbMetrics = metricsFor('xgboost');
-  const rfMetrics = metricsFor('rf');
-  const metricValue = (metrics: any, key: string) =>
+  const formatMetric = (metrics: any, key: string) => (
     typeof metrics?.[key] === 'number' && Number.isFinite(metrics[key])
       ? metrics[key].toFixed(4)
-      : '—';
+      : split === 'cv' ? 'N/A' : '—'
+  );
+  const visibleMetrics = Object.fromEntries(MODEL_CARDS.map(({ id }) => [id, metricsFor(id)]));
+  const rocByModel = Object.fromEntries(MODEL_CARDS.map(({ id }) => [id, getRocPoints(visibleMetrics[id])]));
+  const chartData = useMemo(() => {
+    const xs = Array.from(new Set(MODEL_CARDS.flatMap(({ id }) => rocByModel[id].map((point: { fpr: number }) => point.fpr))))
+      .sort((a: number, b: number) => a - b);
+    return xs.map((fpr) => {
+      const point: Record<string, number | undefined> = { fpr, baseline: fpr };
+      MODEL_CARDS.forEach(({ id }) => {
+        point[id] = interpolate(rocByModel[id], fpr);
+      });
+      return point;
+    });
+  }, [rocByModel]);
 
-  const getRocPoints = (m: any): { fpr: number; tpr: number }[] => {
-    if (Array.isArray(m?.roc_curve_data)) return m.roc_curve_data;
-    const fprs = Array.isArray(m?.roc_curve?.fpr) ? m.roc_curve.fpr : [];
-    const tprs = Array.isArray(m?.roc_curve?.tpr) ? m.roc_curve.tpr : [];
-    return fprs.map((fpr: number, i: number) => ({ fpr, tpr: tprs[i] ?? 0 }));
-  };
-
-  const tfRoc = getRocPoints(tfMetrics);
-  const xgbRoc = getRocPoints(xgbMetrics);
-  const rfRoc = getRocPoints(rfMetrics);
-  const baseRoc = xgbRoc.length ? xgbRoc : rfRoc.length ? rfRoc : tfRoc;
-
-  const chartData = baseRoc.map((point, idx) => ({
-    fpr: point.fpr,
-    Transformer: tfRoc[idx]?.tpr ?? 0,
-    XGBoost: xgbRoc[idx]?.tpr ?? 0,
-    RandomForest: rfRoc[idx]?.tpr ?? 0,
-  }));
+  if (errorMsg) {
+    return <div role="alert" className="m-8 rounded-xl border border-error/40 bg-error-container/20 p-6 text-error">{errorMsg}</div>;
+  }
+  if (isLoading || !data) {
+    return <div role="status" className="p-8 font-body text-on-surface-variant">Loading performance metrics...</div>;
+  }
 
   return (
-    <div style={{ flex: 1, padding: '2.5rem 3rem 6rem', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '2.5rem', boxSizing: 'border-box' }}>
-      
-      {/* Page Header & Tabs */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1.5rem', borderBottom: '1px solid rgba(59,74,68,0.2)', paddingBottom: '1rem' }}>
-        <div>
-          <p style={{ fontFamily: '"Inter", sans-serif', color: '#46f1c5', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-             <span style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#46f1c5', display: 'inline-block' }}></span>
-             CardioSense AI
-          </p>
-          <h1 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '2.25rem', fontWeight: 800, letterSpacing: '-0.025em', color: '#ffffff', margin: 0 }}>Model Performance</h1>
-        </div>
-        <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: '#161b2b', padding: '0.25rem', borderRadius: '0.5rem', border: '1px solid rgba(59,74,68,0.1)' }}>
-           <button onClick={()=>setSplit('train')} style={{ padding: '0.5rem 1rem', fontSize: '0.875rem', fontFamily: '"Inter", sans-serif', color: split==='train'?'#fff':'#bacac2', backgroundColor: split==='train'?'#2f3445':'transparent', border: 'none', borderRadius: '0.25rem', cursor: 'pointer', transition: 'color 0.2s' }}
-             onMouseOver={(e) => e.currentTarget.style.color = '#ffffff'}
-             onMouseOut={(e) => e.currentTarget.style.color = '#bacac2'}
-           >Training Metrics</button>
-           <button onClick={()=>setSplit('test')} style={{ padding: '0.5rem 1rem', fontSize: '0.875rem', fontFamily: '"Inter", sans-serif', fontWeight: 700, color: split==='test'?'#fff':'#bacac2', backgroundColor: split==='test'?'#2f3445':'transparent', border: '1px solid rgba(59,74,68,0.2)', borderRadius: '0.25rem', boxShadow: '0px 4px 10px rgba(40,223,181,0.05)', cursor: 'pointer' }}>Test Metrics</button>
-           <button onClick={()=>setSplit('cv')} style={{ padding: '0.5rem 1rem', fontSize: '0.875rem', fontFamily: '"Inter", sans-serif', color: split==='cv'?'#fff':'#bacac2', backgroundColor: split==='cv'?'#2f3445':'transparent', border: 'none', borderRadius: '0.25rem', cursor: 'pointer', transition: 'color 0.2s' }}
-             onMouseOver={(e) => e.currentTarget.style.color = '#ffffff'}
-             onMouseOut={(e) => e.currentTarget.style.color = '#bacac2'}
-           >Cross-Validation</button>
-        </div>
-      </div>
-
-      <div style={{display:'flex',justifyContent:'flex-end',gap:8,alignItems:'center'}}>
-        <label style={{color:'#bacac2',fontSize:12}}>Variant</label>
-        <select value={variant} onChange={e=>setVariant(e.target.value)} style={{background:'#161b2b',color:'#fff',border:'1px solid #3b4a44',borderRadius:6,padding:'8px'}}>
-          <option value="none">Best by validation</option><option value="SMOTE">SMOTE</option><option value="BorderlineSMOTE">BorderlineSMOTE</option><option value="ADASYN">ADASYN</option>
-        </select>
-      </div>
-
-      {/* 1. Grid of 3 Model Cards */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
-        {/* Transformer (Winner) */}
-        <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(70,241,197,0.3)', borderLeft: '1px solid rgba(70,241,197,0.3)', padding: '1.5rem', position: 'relative', boxShadow: '0px 20px 40px rgba(40,223,181,0.08)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, right: 0, width: '8rem', height: '8rem', backgroundColor: 'rgba(70,241,197,0.1)', borderRadius: '50%', filter: 'blur(32px)', marginRight: '-2.5rem', marginTop: '-2.5rem', pointerEvents: 'none' }}></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', position: 'relative', zIndex: 10 }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', padding: '0.25rem 0.625rem', borderRadius: '0.25rem', backgroundColor: 'rgba(70,241,197,0.1)', border: '1px solid rgba(70,241,197,0.2)', color: '#46f1c5', fontFamily: '"Inter", sans-serif', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem' }}>
-                 <span className="material-icons" style={{ fontSize: '14px' }}>emoji_events</span>
-                 {data?.winner==='transformer'?'Winner':''}
-              </div>
-              <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.025em', margin: 0 }}>Transformer</h3>
-            </div>
-            <span className="material-icons" style={{ color: '#46f1c5', fontSize: '1.875rem', opacity: 0.5 }}>memory</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem', position: 'relative', zIndex: 10 }}>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ACCURACY</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#00d4aa', fontFamily: '"Manrope", sans-serif'}}>{metricValue(tfMetrics,'accuracy')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ROC-AUC</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#00d4aa', fontFamily: '"Manrope", sans-serif'}}>{metricValue(tfMetrics,'roc_auc')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>F1 SCORE</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#00d4aa', fontFamily: '"Manrope", sans-serif'}}>{metricValue(tfMetrics,'f1')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>PRECISION</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#00d4aa', fontFamily: '"Manrope", sans-serif'}}>{metricValue(tfMetrics,'precision')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)', gridColumn: 'span 2 / span 2'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>RECALL</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#00d4aa', fontFamily: '"Manrope", sans-serif'}}>{metricValue(tfMetrics,'recall')}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Random Forest */}
-        <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(59,74,68,0.2)', borderLeft: '1px solid rgba(59,74,68,0.2)', padding: '1.5rem', position: 'relative' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-            <div>
-              <div style={{ height: '1.5rem', marginBottom: '0.75rem' }}></div>
-              <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#bacac2', letterSpacing: '-0.025em', margin: 0 }}>Random Forest</h3>
-            </div>
-            <span className="material-icons" style={{ color: '#3b4a44', fontSize: '1.875rem' }}>park</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem', position: 'relative', zIndex: 10 }}>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ACCURACY</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(rfMetrics,'accuracy')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ROC-AUC</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(rfMetrics,'roc_auc')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>F1 SCORE</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(rfMetrics,'f1')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>PRECISION</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(rfMetrics,'precision')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)', gridColumn: 'span 2 / span 2'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>RECALL</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(rfMetrics,'recall')}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* XGBoost */}
-        <div style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(59,74,68,0.2)', borderLeft: '1px solid rgba(59,74,68,0.2)', padding: '1.5rem', position: 'relative' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-            <div>
-              <div style={{ height: '1.5rem', marginBottom: '0.75rem' }}></div>
-              <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#bacac2', letterSpacing: '-0.025em', margin: 0 }}>XGBoost</h3>
-            </div>
-            <span className="material-icons" style={{ color: '#3b4a44', fontSize: '1.875rem' }}>account_tree</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem', position: 'relative', zIndex: 10 }}>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ACCURACY</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(xgbMetrics,'accuracy')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>ROC-AUC</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(xgbMetrics,'roc_auc')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>F1 SCORE</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(xgbMetrics,'f1')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>PRECISION</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(xgbMetrics,'precision')}</div>
-            </div>
-            <div style={{background:'#1a2235', borderRadius:'8px', padding:'8px 12px', border:'1px solid rgba(255,255,255,0.08)', gridColumn: 'span 2 / span 2'}}>
-              <div style={{fontSize:'10px', color:'#8892a4', letterSpacing:'0.05em', fontFamily: '"Inter", sans-serif'}}>RECALL</div>
-              <div style={{fontSize:'20px', fontWeight:'700', color:'#ffffff', fontFamily: '"Manrope", sans-serif'}}>{metricValue(xgbMetrics,'recall')}</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Performance Curves Panel using Recharts with new styling */}
-      <section style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '0.75rem', borderTop: '1px solid rgba(59,74,68,0.15)', borderLeft: '1px solid rgba(59,74,68,0.15)', padding: '2rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', gap: '1rem' }}>
+    <div className="relative z-10 flex min-h-screen flex-1 flex-col">
+      <div className="flex w-full max-w-7xl flex-1 flex-col gap-10 px-4 pb-24 pt-24 mx-auto md:px-12">
+        <div className="flex flex-col items-start justify-between gap-6 border-b border-outline-variant/20 pb-4 md:flex-row md:items-end">
           <div>
-            <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#ffffff', margin: 0 }}>Performance Curves</h2>
-            <p style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#bacac2', marginTop: '0.25rem', margin: 0 }}>Receiver Operating Characteristic (ROC)</p>
+            <p className="mb-2 flex items-center gap-2 font-label text-xs uppercase tracking-widest text-primary">
+              <span className="inline-block h-2 w-2 rounded-full bg-primary" />
+              CardioSense AI
+            </p>
+            <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface md:text-4xl">Model Performance</h1>
           </div>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ width: '0.75rem', height: '0.125rem', backgroundColor: '#46f1c5', borderRadius: '0.25rem' }}></div>
-              <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.75rem', color: '#bacac2' }}>Transformer</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ width: '0.75rem', height: '0.125rem', backgroundColor: '#85948d', borderRadius: '0.25rem' }}></div>
-              <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.75rem', color: '#bacac2' }}>XGBoost</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ width: '0.75rem', height: '0.125rem', backgroundColor: 'rgba(133,148,141,0.5)', borderRadius: '0.25rem' }}></div>
-              <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.75rem', color: '#bacac2' }}>Random Forest</span>
-            </div>
+          <div className="flex gap-1 rounded-lg border border-outline-variant/10 bg-surface-container-low p-1">
+            {([
+              ['train', 'Training Metrics'],
+              ['test', 'Test Metrics'],
+              ['cv', 'Cross-Validation'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSplit(key)}
+                aria-pressed={split === key}
+                className={`rounded px-4 py-2 text-sm font-label transition-colors ${split === key
+                  ? 'border border-outline-variant/20 bg-surface-container-high font-bold text-on-surface shadow-[0px_4px_10px_rgba(40,223,181,0.05)]'
+                  : 'text-on-surface-variant hover:text-on-surface'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div style={{ width: '100%', height: '400px' }}>
-          <ResponsiveContainer width="100%" height="100%">
-             <LineChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
-               <XAxis dataKey="fpr" type="number" tick={{fill: '#85948d', fontSize: 10}} stroke="#3b4a44" domain={[0, 1]} tickCount={5} />
-               <YAxis type="number" tick={{fill: '#85948d', fontSize: 10}} stroke="#3b4a44" domain={[0, 1]} tickCount={5} />
-               <Tooltip 
-                 contentStyle={{ backgroundColor: '#161b2b', borderColor: '#3b4a44', borderRadius: '8px', color: '#ffffff' }}
-                 itemStyle={{ color: '#fff' }}
-                 labelStyle={{ color: '#85948d' }}
-               />
-               <Line type="linear" dataKey={(val) => val.fpr} stroke="#3b4a44" strokeDasharray="5 5" strokeWidth={1} dot={false} isAnimationActive={false} legendType="none" />
-               <Line type="monotone" dataKey="RandomForest" stroke="#3b4a44" strokeWidth={2} dot={false} style={{ opacity: 0.5 }} />
-               <Line type="monotone" dataKey="XGBoost" stroke="#85948d" strokeWidth={2} dot={false} />
-               <Line type="monotone" dataKey="Transformer" stroke="#46f1c5" strokeWidth={3} dot={false} style={{ filter: "drop-shadow(0px 0px 8px rgba(70,241,197,0.5))" }} />
-             </LineChart>
-          </ResponsiveContainer>
+        <div className="flex items-center justify-end gap-3">
+          <label htmlFor="performance-variant" className="font-label text-xs text-on-surface-variant">Variant</label>
+          <select
+            id="performance-variant"
+            value={variant}
+            onChange={(event) => setVariant(event.target.value as Variant)}
+            className="rounded-lg border border-primary/50 bg-surface-container-highest px-3 py-2 font-body text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="none">Best by validation</option>
+            <option value="SMOTE">SMOTE</option>
+            <option value="BorderlineSMOTE">BorderlineSMOTE</option>
+            <option value="ADASYN">ADASYN</option>
+          </select>
         </div>
-      </section>
 
-      {data.comparable && <p style={{margin:0,color:'#bacac2',fontSize:13}}>Models are statistically comparable on the scaffold-split test set</p>}
-      <section>
-        <h2 style={{fontFamily:'"Manrope", sans-serif',fontSize:'1.5rem',color:'#fff',margin:'0 0 1.5rem'}}>Confusion Matrices</h2>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(250px,1fr))',gap:'1.5rem'}}>
-          {[
-            ['Transformer',tfMetrics],
-            ['XGBoost',xgbMetrics],
-            ['Random Forest',rfMetrics],
-          ].map(([label,metrics]:any)=>{
-            const matrix=metrics?.confusion_matrix;
-            const validMatrix=Array.isArray(matrix)&&matrix.length===2&&matrix.every((row:any)=>Array.isArray(row)&&row.length===2);
-            return <div key={label} style={{backgroundColor:'rgba(47,52,69,.5)',borderRadius:12,padding:20,border:'1px solid rgba(59,74,68,.2)'}}>
-              <h4 style={{textAlign:'center',color:'#00d4aa',margin:'0 0 16px'}}>{label}</h4>
-              {validMatrix?<div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:4,textAlign:'center',fontSize:12}}>
-                <div/><div>Pred 0</div><div>Pred 1</div>
-                <div>Act 0</div><div>{Number(matrix[0][0]).toLocaleString()}</div><div>{Number(matrix[0][1]).toLocaleString()}</div>
-                <div>Act 1</div><div>{Number(matrix[1][0]).toLocaleString()}</div><div>{Number(matrix[1][1]).toLocaleString()}</div>
-              </div>:<p style={{textAlign:'center',color:'#85948d'}}>Confusion matrix unavailable</p>}
-            </div>;
+        <section className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {MODEL_CARDS.map(({ id, label, icon }) => {
+            const metrics = visibleMetrics[id];
+            const highlighted = id === 'transformer';
+            const cardClasses = highlighted
+              ? 'border-primary/30 shadow-[0px_20px_40px_rgba(40,223,181,0.08)]'
+              : 'border-outline-variant/20';
+            const titleClasses = highlighted ? 'text-on-surface' : 'text-on-surface-variant';
+            const metricTextClasses = highlighted ? 'text-primary' : 'text-on-surface-variant';
+            return (
+              <div key={id} className={`group relative overflow-hidden rounded-xl border-l border-t bg-surface-container-low/70 p-6 backdrop-blur-md ${cardClasses}`}>
+                {highlighted && <div className="pointer-events-none absolute -mr-10 -mt-10 right-0 top-0 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />}
+                <div className="relative z-10 mb-6 flex items-start justify-between">
+                  <div>
+                    {winningModel.id === id
+                      ? (
+                        <div className="mb-3 inline-flex items-center gap-1.5 rounded border border-primary/20 bg-primary/10 px-2.5 py-1 font-label text-[10px] uppercase tracking-wider text-primary">
+                          <span className="material-symbols-outlined text-[14px]" data-weight="fill">emoji_events</span>
+                          WINNER
+                        </div>
+                      )
+                      : <div className="mb-3 h-6" />}
+                    <h3 className={`font-headline text-xl font-bold tracking-tight ${titleClasses}`}>{label}</h3>
+                  </div>
+                  <span className={`material-symbols-outlined text-3xl ${highlighted ? 'text-primary opacity-50' : 'text-outline-variant'}`}>{icon}</span>
+                </div>
+                <div className="relative z-10 grid grid-cols-2 gap-3">
+                  {METRICS.map(([key, title], index) => (
+                    <div
+                      key={key}
+                      className={`rounded-lg bg-surface-container-highest ${index < 2 ? 'p-3' : 'p-2'} ${highlighted && index < 2 ? 'border-l-2 border-primary' : ''} ${index === 4 ? 'col-span-2' : ''}`}
+                    >
+                      <p className="mb-1 font-label text-[10px] uppercase tracking-wider text-on-surface-variant">{title}</p>
+                      <p className={`font-headline ${index < 2 ? 'text-lg font-bold' : 'text-sm font-semibold'} ${metricTextClasses}`}>
+                        {formatMetric(metrics, key)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
           })}
-        </div>
-      </section>
+        </section>
 
+        {winningModel.comparable && (
+          <p role="status" className="-mt-6 mb-0 font-body text-sm text-on-surface-variant">
+            Models are comparable on the scaffold-split test set
+          </p>
+        )}
+
+        <section className="rounded-xl border-l border-t border-outline-variant/15 bg-surface-container-low/70 p-8 backdrop-blur-xl">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-headline text-2xl font-bold tracking-tight text-on-surface">Performance Curves</h2>
+              <p className="mt-1 font-body text-sm text-on-surface-variant">Receiver Operating Characteristic (ROC)</p>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {MODEL_CARDS.map(({ id, label }) => (
+                <div key={id} className="flex items-center gap-2">
+                  <div className={`h-0.5 w-3 rounded ${id === 'transformer' ? 'bg-primary' : id === 'xgboost' ? 'bg-outline-variant' : 'bg-outline-variant/50'}`} />
+                  <span className="font-label text-xs text-on-surface-variant">{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative h-[400px] w-full border-b border-l border-outline-variant/20 p-4">
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                  <XAxis dataKey="fpr" type="number" domain={[0, 1]} tick={{ fill: '#85948d', fontSize: 10 }} stroke="#3b4a44" tickCount={5} />
+                  <YAxis type="number" domain={[0, 1]} tick={{ fill: '#85948d', fontSize: 10 }} stroke="#3b4a44" tickCount={5} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#161b2b', borderColor: '#3b4a44', borderRadius: '8px', color: '#ffffff' }}
+                    itemStyle={{ color: '#fff' }}
+                    labelStyle={{ color: '#85948d' }}
+                  />
+                  <Line dataKey="baseline" name="Baseline" type="linear" stroke="#3b4a44" strokeDasharray="5 5" strokeWidth={1} dot={false} isAnimationActive={false} legendType="none" />
+                  <Line dataKey="rf" name="Random Forest" type="linear" stroke="#85948d" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
+                  <Line dataKey="xgboost" name="XGBoost" type="linear" stroke="#3b4a44" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
+                  <Line dataKey="transformer" name="Transformer" type="linear" stroke="#46f1c5" strokeWidth={3} dot={false} connectNulls={false} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="flex h-full items-center justify-center font-body text-sm text-on-surface-variant">ROC curve data unavailable for this split.</p>
+            )}
+            <div className="pointer-events-none absolute -left-12 top-1/2 -translate-y-1/2 -rotate-90 font-label text-xs uppercase tracking-widest text-on-surface-variant">True Positive Rate</div>
+            <div className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 font-label text-xs uppercase tracking-widest text-on-surface-variant">False Positive Rate</div>
+          </div>
+          <div className="h-12" />
+        </section>
+
+        <section>
+          <h2 className="mb-6 font-headline text-2xl font-bold tracking-tight text-on-surface">Confusion Matrices</h2>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {MODEL_CARDS.map(({ id, label }) => {
+              const matrix = visibleMetrics[id]?.confusion_matrix;
+              const validMatrix = Array.isArray(matrix)
+                && matrix.length === 2
+                && matrix.every((row: unknown) => Array.isArray(row) && row.length === 2);
+              return (
+                <div key={id} className={`rounded-xl border p-5 ${id === 'transformer' ? 'border-primary/20' : 'border-outline-variant/20'} bg-surface-container-highest/50`}>
+                  <h4 className={`mb-4 text-center font-label text-sm font-semibold ${id === 'transformer' ? 'text-primary' : 'text-on-surface-variant'}`}>{label}</h4>
+                  {validMatrix ? (
+                    <div className="mx-auto grid w-full max-w-[200px] grid-cols-3 grid-rows-3 gap-1 text-center font-body text-xs">
+                      <div />
+                      <div className="mb-1 text-outline">Pred 0</div>
+                      <div className="mb-1 text-outline">Pred 1</div>
+                      <div className="flex items-center justify-end pr-2 text-outline">Act 0</div>
+                      <div className="rounded-sm bg-primary/80 py-3 font-bold text-on-primary-fixed">{Number(matrix[0][0]).toLocaleString()}</div>
+                      <div className="rounded-sm border border-primary/20 bg-primary/10 py-3 text-primary">{Number(matrix[0][1]).toLocaleString()}</div>
+                      <div className="flex items-center justify-end pr-2 text-outline">Act 1</div>
+                      <div className="rounded-sm border border-primary/20 bg-primary/10 py-3 text-primary">{Number(matrix[1][0]).toLocaleString()}</div>
+                      <div className="rounded-sm bg-primary/90 py-3 font-bold text-on-primary-fixed">{Number(matrix[1][1]).toLocaleString()}</div>
+                    </div>
+                  ) : (
+                    <p className="py-4 text-center font-body text-sm text-on-surface-variant">{split === 'cv' ? 'N/A' : 'Confusion matrix unavailable'}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
-  )
+  );
 }

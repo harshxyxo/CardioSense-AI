@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { MainLayout, LandingLayout } from './layouts'
 import Landing from './pages/Landing'
 import Predict from './pages/Predict'
@@ -24,7 +24,7 @@ function App() {
       <BrowserRouter>
       <Routes>
         <Route element={<LandingLayout />}>
-          <Route path="/" element={<Navigate to="/home" />} />
+          <Route path="/" element={<Landing />} />
           <Route path="/home" element={<Landing />} />
           <Route path="/predict" element={<Predict />} />
           <Route path="/about" element={<About />} />

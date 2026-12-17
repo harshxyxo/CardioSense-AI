@@ -1,363 +1,365 @@
-import React, { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import apiClient from '../api/client'
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import apiClient from '../api/client';
+
+type Prediction = {
+  analysis_id?: string;
+  drug_name?: string;
+  smiles?: string;
+  drug_smiles?: string;
+  model_used?: string;
+  toxicity_label?: string;
+  confidence_score?: number | null;
+  probability?: number | null;
+  herg_risk_score?: number | null;
+  herg_risk_level?: string | null;
+  qt_prolongation_ms?: number | null;
+  qt_risk_category?: string | null;
+  ic50_nm?: number | null;
+  safety_margin?: number | null;
+  attention_weights?: number[] | null;
+  shap_values?: Array<{ feature?: string; value?: number }> | Record<string, number> | null;
+  shap_source?: string;
+};
+
+const modelNames: Record<string, string> = {
+  rf: 'Random Forest',
+  random_forest: 'Random Forest',
+  xgboost: 'XGBoost',
+  transformer: 'Transformer',
+};
+
+function finiteNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return value !== null && value !== undefined && Number.isFinite(parsed) ? parsed : null;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
 
 export default function Results() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const analysisId = searchParams.get('id');
-  const [prediction, setPrediction] = useState<any>(location.state?.prediction || null);
+  const [prediction, setPrediction] = useState<Prediction | null>(location.state?.prediction || null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewSvg, setPreviewSvg] = useState('');
+  const [structureUnavailable, setStructureUnavailable] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
-    if (!prediction && analysisId) {
-      apiClient
-        .get(`/api/predict/${analysisId}`)
-        .then((res) => setPrediction(res.data))
-        .catch((err) => setErrorMsg(err.message || 'Failed to load analysis'));
-    } else if (!prediction && !analysisId) {
+    if (prediction) return;
+    if (!analysisId) {
       setErrorMsg('No analysis ID provided. Please run a prediction first.');
+      return;
     }
+
+    let active = true;
+    apiClient.get<Prediction>(`/api/predict/${analysisId}`)
+      .then(({ data }) => {
+        if (active) setPrediction(data);
+      })
+      .catch((requestError: Error) => {
+        if (active) setErrorMsg(requestError.message || 'Failed to load analysis.');
+      });
+
+    return () => {
+      active = false;
+    };
   }, [prediction, analysisId]);
 
+  const smiles = prediction?.smiles || prediction?.drug_smiles || '';
+  const atomScores = prediction?.attention_weights;
+
   useEffect(() => {
-    const smi = prediction?.smiles || prediction?.drug_smiles;
-    if (smi) {
-      apiClient
-        .post('/api/structure/image', {
-          smiles: smi,
-          atom_scores: prediction?.attention_weights || undefined,
-        })
-        .then((res) => setPreviewSvg(res.data.svg))
-        .catch(() => setPreviewSvg(''));
+    if (!smiles) return;
+    let active = true;
+    setPreviewSvg('');
+    setStructureUnavailable(false);
+    apiClient.post<{ svg?: string }>('/api/structure/image', {
+      smiles,
+      atom_scores: Array.isArray(atomScores) && atomScores.length ? atomScores : undefined,
+    })
+      .then(({ data }) => {
+        if (!active) return;
+        if (typeof data.svg === 'string' && data.svg.includes('<svg')) {
+          setPreviewSvg(data.svg);
+        } else {
+          setStructureUnavailable(true);
+        }
+      })
+      .catch(() => {
+        if (active) setStructureUnavailable(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [smiles, atomScores]);
+
+  const shapValues = useMemo(() => {
+    const raw = prediction?.shap_values;
+    if (Array.isArray(raw)) {
+      return raw
+        .map((item) => ({ feature: String(item.feature || 'Feature'), value: finiteNumber(item.value) }))
+        .filter((item): item is { feature: string; value: number } => item.value !== null);
     }
-  }, [prediction]);
+    if (raw && typeof raw === 'object') {
+      return Object.entries(raw)
+        .map(([feature, value]) => ({ feature, value: finiteNumber(value) }))
+        .filter((item): item is { feature: string; value: number } => item.value !== null)
+        .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+    }
+    return [];
+  }, [prediction?.shap_values]);
 
   if (errorMsg) {
     return (
-      <div style={{ padding: '3rem', color: '#ffb4ab', fontFamily: '"Inter", sans-serif', maxWidth: '48rem', margin: '0 auto' }}>
-        <p>{errorMsg}</p>
-        <button onClick={() => navigate('/predict')} style={{ marginTop: '1rem', padding: '0.5rem 1rem', backgroundColor: '#25293a', color: '#46f1c5', border: '1px solid rgba(70,241,197,0.3)', borderRadius: '0.5rem', cursor: 'pointer' }}>
-          Go to Predict
-        </button>
+      <div className="mx-auto w-full max-w-3xl px-6 py-16">
+        <section className="glass-panel rounded-2xl border border-error/30 p-8">
+          <h1 className="font-headline text-2xl font-bold text-error">Unable to load analysis</h1>
+          <p role="alert" className="mt-3 text-on-surface-variant">{errorMsg}</p>
+          <button type="button" onClick={() => navigate('/predict')} className="mt-6 rounded-lg border border-primary/30 bg-surface-container-high px-5 py-3 font-semibold text-primary transition-colors hover:bg-surface-container-highest">
+            Go to Molecular Analysis
+          </button>
+        </section>
       </div>
     );
   }
 
-  if (!prediction) return <div style={{ padding: '2rem', color: '#bacac2', fontFamily: '"Inter", sans-serif' }}>Loading analysis...</div>;
+  if (!prediction) {
+    return <p role="status" className="px-8 py-12 text-on-surface-variant">Loading analysis…</p>;
+  }
 
-  const smi = prediction.smiles || prediction.drug_smiles;
-  const isToxic = prediction.toxicity_label === 'CARDIOTOXIC';
-  
-  const strokeDasharray = 282.7; // 2 * pi * 45
-  const confidencePercent = (prediction.confidence_score * 100);
+  const confidence = finiteNumber(prediction.confidence_score) ?? finiteNumber(prediction.probability) ?? 0;
+  const confidencePercent = Math.min(100, Math.max(0, confidence * 100));
+  const strokeDasharray = 282.7;
   const strokeDashoffset = strokeDasharray - (strokeDasharray * confidencePercent) / 100;
+  const riskScore = finiteNumber(prediction.herg_risk_score);
+  const ic50 = finiteNumber(prediction.ic50_nm);
+  const qtMs = finiteNumber(prediction.qt_prolongation_ms);
+  const safetyMargin = finiteNumber(prediction.safety_margin);
+  const isToxic = prediction.toxicity_label === 'CARDIOTOXIC';
+  const modelName = prediction.model_used ? modelNames[prediction.model_used.toLowerCase()] || prediction.model_used : 'N/A';
 
-  const handleDownload = () => {
-    if (prediction.analysis_id) {
-      window.open(`${apiClient.defaults.baseURL}/api/predict/${prediction.analysis_id}/pdf`, '_blank');
+  const handleDownload = async () => {
+    if (!prediction.analysis_id) return;
+    try {
+      const { data } = await apiClient.get(`/api/predict/${prediction.analysis_id}/pdf`, { responseType: 'blob' });
+      downloadBlob(data, `${prediction.analysis_id}.pdf`);
+    } catch (requestError) {
+      setErrorMsg(requestError instanceof Error ? requestError.message : 'Report download failed.');
     }
   };
-  const handleCompare = () => navigate('/interaction', { state: { drugA: smi } });
-  const handle3D = () => navigate(`/viewer?smiles=${encodeURIComponent(smi)}`, { state: { smiles: smi } });
+
+  const handleCompare = () => navigate('/interaction', { state: { drugA: smiles, drugName: prediction.drug_name } });
+  const handle3D = () => navigate(`/viewer?smiles=${encodeURIComponent(smiles)}`, { state: { smiles } });
 
   return (
-    <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 10, paddingTop: '2.5rem', paddingBottom: '5rem', maxWidth: '80rem', margin: '0 auto', width: '100%', paddingLeft: '2rem', paddingRight: '2rem', boxSizing: 'border-box' }}>
-      
-      {/* Header */}
-      <header style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '3rem', gap: '1.5rem', position: 'relative', zIndex: 10, flexWrap: 'wrap' }}>
+    <div className="relative z-10 mx-auto flex min-h-full w-full max-w-7xl flex-col px-6 py-8 md:px-12 md:py-12">
+      <header className="relative z-10 mb-10 flex flex-col justify-between gap-6 md:mb-12 md:flex-row md:items-end">
         <div>
-          <button onClick={() => navigate(-1)} style={{ color: '#46f1c5', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', marginBottom: '1.5rem', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', transition: 'color 0.2s', padding: 0 }}
-             onMouseOver={(e) => e.currentTarget.style.color = '#00d4aa'}
-             onMouseOut={(e) => e.currentTarget.style.color = '#46f1c5'}
-          >
-            <span className="material-icons" style={{ marginRight: '0.5rem', fontSize: '1rem' }}>arrow_back</span> Back to Workspace
+          <button type="button" onClick={() => navigate(-1)} className="mb-6 flex w-max items-center font-label text-sm uppercase tracking-widest text-primary transition-colors hover:text-primary-container">
+            <span className="material-symbols-outlined mr-2 text-base">arrow_back</span>
+            Back to Workspace
           </button>
-          <h1 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3.75rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#dee1f7', lineHeight: 1, margin: 0 }}>{prediction?.drug_name || prediction?.analysis_id || 'Analyzed Compound'}</h1>
-          <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ backgroundColor: '#2f3445', border: '1px solid rgba(59,74,68,0.2)', padding: '0.375rem 0.75rem', borderRadius: '0.25rem', fontSize: '0.75rem', fontFamily: 'monospace', color: '#bacac2', maxWidth: '36rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>SMILES: {smi}</span>
-            <span style={{ backgroundColor: '#25293a', color: '#bacac2', border: '1px solid rgba(59,74,68,0.1)', padding: '0.375rem 0.75rem', borderRadius: '0.25rem', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>Target: hERG Channel</span>
+          <h1 className="font-headline text-4xl font-extrabold leading-none tracking-[-0.02em] text-inverse-surface md:text-6xl">
+            {prediction.drug_name || prediction.analysis_id || 'Analyzed Compound'}
+          </h1>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <span className="max-w-full truncate rounded border border-outline-variant/20 bg-surface-container-highest px-3 py-1.5 font-mono text-xs text-on-surface-variant sm:max-w-[36rem]" title={smiles}>SMILES: {smiles || 'N/A'}</span>
+            <span className="rounded border border-outline-variant/10 bg-surface-container-high px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Target: hERG Channel</span>
+            <span className="rounded border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary">{modelName}</span>
           </div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <p style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#bacac2', textTransform: 'uppercase', letterSpacing: '0.1em', margin: 0 }}>Analysis ID</p>
-          <p style={{ fontFamily: 'monospace', color: '#dee1f7', marginTop: '0.25rem', borderBottom: '1px solid rgba(70,241,197,0.3)', paddingBottom: '0.25rem', margin: 0 }}>{prediction.analysis_id}</p>
+        <div className="text-left md:text-right">
+          <p className="font-label text-sm uppercase tracking-widest text-on-surface-variant">Analysis ID</p>
+          <p className="mt-1 border-b border-primary/30 pb-1 font-mono text-inverse-surface">{prediction.analysis_id || 'Batch result'}</p>
         </div>
       </header>
 
-      {/* Central Focus & Grid (Bento Layout) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '2rem', marginBottom: '2rem', position: 'relative', zIndex: 10 }}>
-        
-        {/* Verdict Card (Span 4) */}
-        <div style={{ gridColumn: 'span 4 / span 4', backgroundColor: 'rgba(22, 27, 43, 0.8)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '2rem', padding: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', boxShadow: '0px 20px 40px rgba(40,223,181,0.02)' }}>
-          {/* Ambient Glow */}
-          <div style={{ position: 'absolute', top: '-5rem', right: '-5rem', width: '16rem', height: '16rem', borderRadius: '9999px', filter: 'blur(80px)', backgroundColor: isToxic ? 'rgba(255,180,171,0.1)' : 'rgba(70,241,197,0.1)' }}></div>
-          
-          {/* Confidence Ring Gauge */}
-          <div style={{ position: 'relative', width: '12rem', height: '12rem', marginBottom: '2rem', marginTop: '1rem' }}>
-            <svg style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }} viewBox="0 0 100 100">
-              <circle style={{ color: '#090e1c' }} cx="50" cy="50" fill="none" r="45" stroke="currentColor" strokeWidth="4"></circle>
-              <motion.circle 
-                style={{ color: isToxic ? '#ffb4ab' : '#46f1c5', filter: isToxic ? 'drop-shadow(0px 0px 8px rgba(255,180,171,0.5))' : 'drop-shadow(0px 0px 8px rgba(40,223,181,0.5))' }}
-                cx="50" cy="50" fill="none" r="45" stroke={isToxic ? '#ff6b6b' : '#00d4aa'} 
-                strokeDasharray={strokeDasharray} 
-                strokeDashoffset={strokeDasharray} 
+      <section aria-label="Prediction summary" className="relative z-10 mb-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border-l border-t border-white/5 bg-surface-container-low/80 p-8 shadow-[0px_20px_40px_rgba(40,223,181,0.02)] backdrop-blur-xl lg:col-span-4">
+          <div className={`absolute -right-20 -top-20 h-64 w-64 rounded-full blur-[80px] ${isToxic ? 'bg-error/10' : 'bg-primary/10'}`} />
+          <div className="relative mb-8 mt-4 h-48 w-48">
+            <svg aria-hidden="true" className="-rotate-90" viewBox="0 0 100 100">
+              <circle className="text-surface-container-lowest" cx="50" cy="50" fill="none" r="45" stroke="currentColor" strokeWidth="4" />
+              <motion.circle
                 animate={{ strokeDashoffset }}
-                transition={{ duration: 1.5, ease: "easeOut" }}
-                strokeLinecap="round" strokeWidth="4" 
-              ></motion.circle>
+                className={isToxic ? 'text-error' : 'text-primary'}
+                cx="50"
+                cy="50"
+                fill="none"
+                r="45"
+                stroke="currentColor"
+                strokeDasharray={strokeDasharray}
+                strokeDashoffset={strokeDasharray}
+                strokeLinecap="round"
+                strokeWidth="4"
+                style={{ filter: isToxic ? 'drop-shadow(0px 0px 8px rgba(255,180,171,0.5))' : 'drop-shadow(0px 0px 8px rgba(40,223,181,0.5))' }}
+                transition={{ duration: 1.5, ease: 'easeOut' }}
+              />
             </svg>
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 900, letterSpacing: '-0.05em', color: isToxic ? '#ffb4ab' : '#46f1c5' }}>
-                {confidencePercent.toFixed(0)}<span style={{ fontSize: '1.5rem' }}>%</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`font-headline text-5xl font-black tracking-tighter ${isToxic ? 'text-error' : 'text-primary'}`}>
+                {confidencePercent.toFixed(0)}<span className="text-2xl">%</span>
               </span>
-              <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.2em', marginTop: '0.25rem', color: isToxic ? 'rgba(255,180,171,0.8)' : 'rgba(70,241,197,0.8)' }}>Confidence</span>
+              <span className={`mt-1 font-label text-[10px] uppercase tracking-[0.2em] ${isToxic ? 'text-error/80' : 'text-primary/80'}`}>Confidence</span>
             </div>
           </div>
-          
-          {/* Verdict Badge */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem 2rem', borderRadius: '9999px', border: `1px solid ${isToxic ? 'rgba(255,180,171,0.3)' : 'rgba(70,241,197,0.3)'}`, zIndex: 10, width: '100%', justifyContent: 'center', backgroundColor: isToxic ? 'rgba(147,0,10,0.2)' : 'rgba(0,212,170,0.2)', boxShadow: isToxic ? '0 0 40px rgba(255,180,171,0.15)' : '0 0 40px rgba(40,223,181,0.15)', boxSizing: 'border-box' }}>
-            <span className="material-icons" style={{ fontSize: '1.5rem', color: isToxic ? '#ffb4ab' : '#46f1c5' }}>
-              {isToxic ? 'warning' : 'check_circle'}
-            </span>
-            <span style={{ fontFamily: '"Manrope", sans-serif', fontWeight: 700, letterSpacing: '0.1em', fontSize: '1.125rem', textTransform: 'uppercase', color: isToxic ? '#ffb4ab' : '#46f1c5' }}>
-              {prediction.toxicity_label}
-            </span>
+          <div className={`z-10 flex w-full items-center justify-center gap-3 rounded-full border px-6 py-4 shadow-[0_0_40px_rgba(40,223,181,0.15)] ${
+            isToxic ? 'border-error/30 bg-error-container/20 text-error shadow-[0_0_40px_rgba(255,180,171,0.15)]' : 'border-primary/30 bg-primary-container/10 text-primary'
+          }`}>
+            <span className="material-symbols-outlined text-2xl" data-weight="fill">{isToxic ? 'warning' : 'check_circle'}</span>
+            <span className="font-headline text-lg font-bold uppercase tracking-widest">{prediction.toxicity_label || 'N/A'}</span>
           </div>
         </div>
 
-        {/* Metrics Grid (Span 8) */}
-        <div style={{ gridColumn: 'span 8 / span 8', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '2rem' }}>
-          
-          {/* Metric 1 */}
-          <div style={{ backgroundColor: 'rgba(37, 41, 58, 0.6)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '1.5rem', padding: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0px 10px 20px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <span style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="material-icons" style={{ fontSize: '0.875rem', color: 'rgba(255,180,171,0.8)' }}>favorite</span> hERG Risk Score
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:col-span-8 lg:gap-8">
+          <div className="flex flex-col justify-between rounded-[1.5rem] border-l border-t border-white/5 bg-surface-container-high/60 p-6 shadow-[0px_10px_20px_rgba(0,0,0,0.2)] backdrop-blur-xl lg:p-8">
+            <div className="flex items-start justify-between">
+              <span className="flex items-center gap-2 font-label text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                <span className="material-symbols-outlined text-sm text-error/80">favorite</span> hERG Risk Score
               </span>
-              <span className="material-icons" style={{ color: '#3b4a44', fontSize: '18px' }}>info</span>
+              <span className="material-symbols-outlined text-outline-variant">info</span>
             </div>
-            <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'baseline', gap: '0.75rem' }}>
-              <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 300, color: '#dee1f7', letterSpacing: '-0.05em', lineHeight: 1 }}>{prediction.herg_risk_score.toFixed(2)}</span>
-              <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700, padding: '0.25rem 0.5rem', borderRadius: '0.25rem', color: prediction.herg_risk_level === 'HIGH' ? '#ffb4ab' : '#46f1c5', backgroundColor: prediction.herg_risk_level === 'HIGH' ? 'rgba(255,180,171,0.1)' : 'rgba(70,241,197,0.1)' }}>
-                {prediction.herg_risk_level}
-              </span>
+            <div className="mt-8 flex items-baseline gap-3">
+              <span className="font-headline text-5xl font-light tracking-tighter text-inverse-surface">{riskScore === null ? 'N/A' : riskScore.toFixed(2)}</span>
+              {prediction.herg_risk_level && <span className="rounded bg-error/10 px-2 py-1 font-label text-sm font-bold uppercase tracking-widest text-error">{prediction.herg_risk_level}</span>}
             </div>
           </div>
 
-          {/* Metric 2 */}
-          <div style={{ backgroundColor: 'rgba(37, 41, 58, 0.6)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '1.5rem', padding: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0px 10px 20px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <span style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="material-icons" style={{ fontSize: '0.875rem', color: 'rgba(255,180,171,0.8)' }}>monitor_heart</span> QT Prolongation Risk
-              </span>
-            </div>
-            <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-              {prediction.qt_prolongation_ms !== null && prediction.qt_prolongation_ms !== undefined ? (
+          <div className="flex flex-col justify-between rounded-[1.5rem] border-l border-t border-white/5 bg-surface-container-high/60 p-6 shadow-[0px_10px_20px_rgba(0,0,0,0.2)] backdrop-blur-xl lg:p-8">
+            <span className="flex items-center gap-2 font-label text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+              <span className="material-symbols-outlined text-sm text-error/80">monitor_heart</span> QT Prolongation Risk
+            </span>
+            <div className="mt-8 flex items-baseline gap-2">
+              {qtMs !== null ? (
                 <>
-                  <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 300, color: '#ffb4ab', letterSpacing: '-0.05em', lineHeight: 1 }}>+{Number(prediction.qt_prolongation_ms).toFixed(0)}</span>
-                  <span style={{ color: '#bacac2', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>ms</span>
+                  <span className="font-headline text-5xl font-light tracking-tighter text-error">+{qtMs.toFixed(0)}</span>
+                  <span className="font-label text-sm uppercase tracking-widest text-on-surface-variant">ms</span>
                 </>
               ) : (
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '2.25rem', fontWeight: 600, color: prediction.qt_risk_category === 'HIGH' ? '#ffb4ab' : '#46f1c5', letterSpacing: '-0.02em', lineHeight: 1 }}>{prediction.qt_risk_category || 'N/A'}</span>
+                <span className="font-headline text-4xl font-semibold tracking-tight text-on-surface">{prediction.qt_risk_category || 'N/A'}</span>
               )}
             </div>
           </div>
 
-          {/* Metric 3 */}
-          <div style={{ backgroundColor: 'rgba(37, 41, 58, 0.6)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '1.5rem', padding: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0px 10px 20px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <span style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="material-icons" style={{ fontSize: '0.875rem', color: 'rgba(70,241,197,0.8)' }}>science</span> IC50 Estimate
-              </span>
-            </div>
-            <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-              <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 300, color: '#dee1f7', letterSpacing: '-0.05em', lineHeight: 1 }}>{prediction.ic50_nm.toFixed(1)}</span>
-              <span style={{ color: '#bacac2', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>nM</span>
+          <div className="flex flex-col justify-between rounded-[1.5rem] border-l border-t border-white/5 bg-surface-container-high/60 p-6 shadow-[0px_10px_20px_rgba(0,0,0,0.2)] backdrop-blur-xl lg:p-8">
+            <span className="flex items-center gap-2 font-label text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+              <span className="material-symbols-outlined text-sm text-primary/80">science</span> IC50 Estimate
+            </span>
+            <div className="mt-8 flex items-baseline gap-2">
+              <span className="font-headline text-5xl font-light tracking-tighter text-inverse-surface">{ic50 === null ? 'N/A' : ic50.toFixed(1)}</span>
+              {ic50 !== null && <span className="font-label text-sm uppercase tracking-widest text-on-surface-variant">nM</span>}
             </div>
           </div>
 
-          {/* Metric 4 */}
-          <div style={{ backgroundColor: 'rgba(37, 41, 58, 0.6)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '1.5rem', padding: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: '0px 10px 20px rgba(0,0,0,0.2)', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', zIndex: 10, position: 'relative' }}>
-              <span style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="material-icons" style={{ fontSize: '0.875rem', color: 'rgba(255,180,171,0.8)' }}>health_and_safety</span> Safety Margin (Cmax)
-              </span>
-            </div>
-            <div style={{ marginTop: '2rem', zIndex: 10, position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <span style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3rem', fontWeight: 300, color: '#ffb4ab', letterSpacing: '-0.05em', lineHeight: 1 }}>{prediction.safety_margin}</span>
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-[1.5rem] border-l border-t border-white/5 bg-surface-container-high/60 p-6 shadow-[0px_10px_20px_rgba(0,0,0,0.2)] backdrop-blur-xl lg:p-8">
+            <span className="relative z-10 flex items-center gap-2 font-label text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+              <span className="material-symbols-outlined text-sm text-error/80">health_and_safety</span> Safety Margin (Cmax)
+            </span>
+            <div className="relative z-10 mt-8">
+              <div className={`mb-3 font-headline text-5xl font-light tracking-tighter ${safetyMargin === null ? 'text-on-surface-variant' : 'text-error'}`}>
+                {safetyMargin === null ? 'N/A' : `${safetyMargin.toFixed(2)}×`}
               </div>
-              <div style={{ width: '100%', backgroundColor: '#090e1c', height: '0.375rem', borderRadius: '9999px', overflow: 'hidden' }}>
-                <div style={{ backgroundImage: 'linear-gradient(to right, #93000a, #ffb4ab)', height: '100%', width: '15%' }}></div>
-              </div>
+              {safetyMargin !== null && (
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-lowest">
+                  <div className="h-full bg-gradient-to-r from-error-container to-error" style={{ width: `${Math.min(100, Math.max(0, safetyMargin))}%` }} />
+                </div>
+              )}
             </div>
           </div>
-
         </div>
-      </div>
+      </section>
 
-      {/* Main Layout: Split Section */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '3rem', marginBottom: '4rem', position: 'relative', zIndex: 10 }}>
-        
-        {/* Left: 2D Molecular Structure Preview */}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#dee1f7', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0 0 1.5rem 0' }}>
-            <span className="material-icons" style={{ color: '#46f1c5' }}>view_in_ar</span> Structural Attention Heatmap
-          </h3>
-          <div style={{ flex: 1, backgroundColor: '#0a0f1e', borderRadius: '12px', padding: '0', border: '1px solid rgba(255,255,255,0.08)', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '400px', overflow: 'hidden' }}>
-            <div style={{position:'absolute', inset:0, background:'radial-gradient(ellipse at center, transparent 0%, #0a0f1e 100%)', zIndex:1, pointerEvents:'none'}}/>
-            <svg width="100%" height="100%" viewBox="0 0 400 300" style={{position:'absolute', inset:0}} preserveAspectRatio="xMidYMid meet">
-              <defs>
-                <radialGradient id="tox-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="rgba(255,0,85,0.4)" />
-                  <stop offset="100%" stopColor="rgba(255,0,85,0)" />
-                </radialGradient>
-                <radialGradient id="safe-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="rgba(0,212,170,0.4)" />
-                  <stop offset="100%" stopColor="rgba(0,212,170,0)" />
-                </radialGradient>
-              </defs>
-              
-              {/* Background grid */}
-              <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth="1"/>
-              </pattern>
-              <rect width="100%" height="100%" fill="url(#grid)" />
-
-              {/* Hexagon Structure Base */}
-              <g stroke="#ffffff" strokeWidth="2" fill="none" strokeOpacity="0.4" transform="translate(200, 150) scale(1.5)">
-                <polygon points="0,-40 34.6,-20 34.6,20 0,40 -34.6,20 -34.6,-20" />
-                <polygon points="34.6,-20 69.2,-40 103.8,-20 103.8,20 69.2,40 34.6,20" />
-                <line x1="-34.6" y1="-20" x2="-69.2" y2="-40" />
-                <line x1="-34.6" y1="20" x2="-69.2" y2="40" />
-                
-                {/* Bonds */}
-                <line x1="-69" y1="-40" x2="-80" y2="-30" strokeWidth="4" />
-                <line x1="-69" y1="40" x2="-80" y2="30" strokeWidth="4" />
-
-                {/* Highlight Regions */}
-                <circle cx="69.2" cy="-40" r="25" fill="url(#tox-glow)" stroke="none" />
-                <circle cx="-69.2" cy="40" r="25" fill="url(#safe-glow)" stroke="none" />
-                <circle cx="0" cy="40" r="15" fill="url(#tox-glow)" stroke="none" />
-
-                {/* Nodes */}
-                <circle cx="0" cy="-40" r="6" fill="#00d4aa" />
-                <circle cx="34.6" cy="-20" r="4" fill="#ffffff" />
-                <circle cx="34.6" cy="20" r="4" fill="#ffffff" />
-                <circle cx="0" cy="40" r="8" fill="#ff0055" />
-                <circle cx="-34.6" cy="20" r="4" fill="#ffffff" />
-                <circle cx="-34.6" cy="-20" r="4" fill="#ffffff" />
-                
-                <circle cx="69.2" cy="-40" r="8" fill="#ff0055" />
-                <circle cx="103.8" cy="-20" r="4" fill="#ffffff" />
-                <circle cx="103.8" cy="20" r="4" fill="#ffffff" />
-                <circle cx="69.2" cy="40" r="6" fill="#00d4aa" />
-
-                <circle cx="-69.2" cy="-40" r="4" fill="#ffffff" />
-                <circle cx="-69.2" cy="40" r="6" fill="#00d4aa" />
-
-                {/* Labels */}
-                <text x="75" y="-45" fill="#ff0055" fontSize="8" fontFamily="monospace" fontWeight="bold">SULFONAMIDE</text>
-                <text x="-80" y="55" fill="#00d4aa" fontSize="8" fontFamily="monospace" fontWeight="bold">METHYL</text>
-              </g>
-            </svg>
-
-            <div style={{ position: 'absolute', bottom: '16px', right: '16px', display: 'flex', gap: '8px', zIndex: 10 }}>
-               <div style={{display:'flex', alignItems:'center', gap:'6px', background:'rgba(0,0,0,0.4)', padding:'4px 8px', borderRadius:'4px', border:'1px solid rgba(255,255,255,0.1)'}}>
-                 <div style={{width:'8px',height:'8px',borderRadius:'50%',background:'#ff0055',boxShadow:'0 0 4px #ff0055'}}></div>
-                 <span style={{color:'#fff',fontSize:'11px'}}>Toxic Alert</span>
-               </div>
-               <div style={{display:'flex', alignItems:'center', gap:'6px', background:'rgba(0,0,0,0.4)', padding:'4px 8px', borderRadius:'4px', border:'1px solid rgba(255,255,255,0.1)'}}>
-                 <div style={{width:'8px',height:'8px',borderRadius:'50%',background:'#00d4aa',boxShadow:'0 0 4px #00d4aa'}}></div>
-                 <span style={{color:'#fff',fontSize:'11px'}}>Safe Region</span>
-               </div>
+      <section aria-label="Molecular explanation" className="relative z-10 mb-12 grid grid-cols-1 gap-8 xl:grid-cols-2 xl:gap-12">
+        <div className="flex flex-col">
+          <h2 className="mb-6 flex items-center gap-2 font-headline text-xl font-bold text-inverse-surface">
+            <span className="material-symbols-outlined text-primary">view_in_ar</span> Structural Attention Heatmap
+          </h2>
+          <div className="relative flex min-h-[400px] flex-1 items-center justify-center overflow-hidden rounded-[2rem] border-l border-t border-white/5 bg-surface-container-low/50 p-6 backdrop-blur-xl lg:p-10">
+            {previewSvg ? (
+              <div
+                aria-label="Backend-generated molecular attention heatmap"
+                className="relative z-10 h-full min-h-[320px] w-full [&>svg]:mx-auto [&>svg]:h-full [&>svg]:max-h-[360px] [&>svg]:w-full"
+                dangerouslySetInnerHTML={{ __html: previewSvg }}
+                style={{ transform: `scale(${zoom})`, transition: 'transform 150ms ease-out' }}
+              />
+            ) : (
+              <p role="status" className="max-w-sm text-center text-sm text-on-surface-variant">
+                {structureUnavailable ? 'No attention heatmap is available for this compound.' : 'Generating the molecular attention heatmap…'}
+              </p>
+            )}
+            <div className="absolute inset-4 rounded-[1.5rem] bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-surface-dim/20 to-surface-dim/50 pointer-events-none" />
+            <div className="absolute bottom-8 right-8 z-20 flex flex-col gap-2">
+              <button type="button" aria-label="Zoom in on heatmap" onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))} className="flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant/30 bg-surface-container-highest text-on-surface transition-colors hover:text-primary">
+                <span className="material-symbols-outlined text-sm">zoom_in</span>
+              </button>
+              <button type="button" aria-label="Zoom out on heatmap" onClick={() => setZoom((value) => Math.max(0.7, value - 0.1))} className="flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant/30 bg-surface-container-highest text-on-surface transition-colors hover:text-primary">
+                <span className="material-symbols-outlined text-sm">zoom_out</span>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right: SHAP Values Bar Chart */}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
-            <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#dee1f7', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
-              <span className="material-icons" style={{ color: '#46f1c5' }}>bar_chart</span> Feature Contributions
-            </h3>
-            <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.75rem', color: '#bacac2', textTransform: 'uppercase', letterSpacing: '0.1em', border: '1px solid rgba(59,74,68,0.2)', padding: '0.25rem 0.5rem', borderRadius: '0.25rem' }}>SHAP Values</span>
+        <div className="flex flex-col">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <h2 className="flex items-center gap-2 font-headline text-xl font-bold text-inverse-surface">
+              <span className="material-symbols-outlined text-primary">bar_chart</span> Feature Contributions
+            </h2>
+            <span className="rounded border border-outline-variant/20 px-2 py-1 font-label text-xs uppercase tracking-widest text-on-surface-variant">SHAP Values</span>
           </div>
-          <div style={{ flex: 1, backgroundColor: 'rgba(22, 27, 43, 0.5)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '2rem', padding: '2.5rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2rem', boxSizing: 'border-box' }}>
-            
-            {(() => {
-              const rawShap = prediction.shap_values;
-              const normalizedShap: { feature: string; value: number }[] = Array.isArray(rawShap)
-                ? rawShap.map((item: any) => ({
-                    feature: String(item.feature ?? item.name ?? ''),
-                    value: Number(item.value ?? item.impact ?? 0),
-                  }))
-                : rawShap && typeof rawShap === 'object'
-                ? Object.entries(rawShap)
-                    .map(([feature, value]) => ({ feature, value: Number(value) }))
-                    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-                : [];
-
-              if (normalizedShap.length === 0) {
-                return (
-                  <div style={{ color: '#bacac2', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textAlign: 'center' }}>
-                    No feature contributions available
+          <div className="flex flex-1 flex-col justify-center gap-6 rounded-[2rem] border-l border-t border-white/5 bg-surface-container-low/50 p-6 backdrop-blur-xl lg:gap-8 lg:p-10">
+            {shapValues.length ? shapValues.map((item, index) => {
+              const maxMagnitude = Math.max(...shapValues.map((value) => Math.abs(value.value)), 1e-6);
+              const width = Math.min((Math.abs(item.value) / maxMagnitude) * 85, 100);
+              const isNegative = item.value < 0;
+              return (
+                <div className={`flex items-center gap-3 sm:gap-6 ${index > 2 ? 'mt-2 border-t border-outline-variant/10 pt-5' : ''}`} key={`${item.feature}-${index}`}>
+                  <div className="w-24 shrink-0 truncate text-right font-label text-xs font-medium text-on-surface-variant sm:w-40 sm:text-sm" title={item.feature}>{item.feature}</div>
+                  <div className="relative h-8 flex-1 overflow-hidden rounded border border-outline-variant/10 bg-surface-container-lowest">
+                    <div className={`absolute left-0 top-0 h-full ${isNegative ? 'bg-gradient-to-r from-primary-container/20 to-primary/60' : 'bg-gradient-to-r from-error-container to-error'}`} style={{ width: `${width}%` }} />
                   </div>
-                );
-              }
-
-              const maxAbsShap = Math.max(...normalizedShap.map((v) => Math.abs(v.value)), 1e-6);
-              return normalizedShap.map((item, idx) => {
-                const fillPercentage = Math.min((Math.abs(item.value) / maxAbsShap) * 85, 100);
-                const isNegative = item.value < 0;
-                return (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginTop: idx !== 0 ? '1rem' : 0, paddingTop: idx !== 0 ? '1rem' : 0, borderTop: idx !== 0 ? '1px solid rgba(59,74,68,0.1)' : 'none' }}>
-                    <div style={{ width: '10rem', textAlign: 'right', fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', fontWeight: 500, color: '#bacac2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.feature}>{item.feature}</div>
-                    <div style={{ flex: 1, height: '2rem', backgroundColor: '#090e1c', borderRadius: '0.25rem', overflow: 'hidden', position: 'relative', border: '1px solid rgba(59,74,68,0.1)' }}>
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${fillPercentage}%` }}
-                        transition={{ delay: 0.2 + idx * 0.1, duration: 0.6, ease: 'easeOut' }}
-                        style={{ position: 'absolute', top: 0, left: 0, height: '100%', backgroundImage: isNegative ? 'linear-gradient(to right, rgba(0,212,170,0.2), rgba(70,241,197,0.6))' : 'linear-gradient(to right, #93000a, #ffb4ab)' }}
-                      ></motion.div>
-                    </div>
-                    <div style={{ width: '4rem', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.875rem', fontWeight: 700, color: isNegative ? '#46f1c5' : '#ffb4ab' }}>
-                      {item.value > 0 ? '+' : ''}{item.value.toFixed(2)}
-                    </div>
+                  <div className={`w-14 shrink-0 text-right font-mono text-xs font-bold sm:w-16 sm:text-sm ${isNegative ? 'text-primary' : 'text-error'}`}>
+                    {item.value > 0 ? '+' : ''}{item.value.toFixed(2)}
                   </div>
-                );
-              });
-            })()}
+                </div>
+              );
+            }) : (
+              <p className="text-center text-sm text-on-surface-variant">No feature contributions are available for this model.</p>
+            )}
+            {prediction.shap_source && prediction.shap_source !== 'unavailable' && (
+              <p className="text-right font-mono text-[10px] text-outline">Source: {prediction.shap_source}</p>
+            )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Bottom Actions */}
-      <div style={{ marginTop: 'auto', paddingTop: '2rem', borderTop: '1px solid rgba(59,74,68,0.1)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem', position: 'relative', zIndex: 10 }}>
-        <button onClick={handleDownload} style={{ backgroundImage: 'linear-gradient(to bottom right, #46f1c5, #00d4aa)', color: '#00382b', fontFamily: '"Manrope", sans-serif', fontWeight: 700, padding: '1rem 2rem', borderRadius: '0.5rem', boxShadow: '0px 20px 40px rgba(40,223,181,0.08)', display: 'flex', alignItems: 'center', gap: '0.75rem', border: 'none', cursor: 'pointer', transition: 'box-shadow 0.2s', fontSize: '1rem' }}
-           onMouseOver={(e) => e.currentTarget.style.boxShadow = '0px 25px 50px rgba(40,223,181,0.15)'}
-           onMouseOut={(e) => e.currentTarget.style.boxShadow = '0px 20px 40px rgba(40,223,181,0.08)'}
-        >
-          <span className="material-icons" style={{ fontSize: '24px' }}>download</span> Download Report
+      <div className="relative z-10 mt-auto flex flex-wrap items-center gap-4 border-t border-outline-variant/10 pt-8">
+        <button type="button" onClick={handleDownload} disabled={!prediction.analysis_id} className="flex items-center gap-3 rounded-lg bg-gradient-to-br from-primary to-primary-container px-6 py-4 font-headline font-bold text-on-primary shadow-[0px_20px_40px_rgba(40,223,181,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0px_25px_50px_rgba(40,223,181,0.15)] disabled:cursor-not-allowed disabled:opacity-50 md:px-8">
+          <span className="material-symbols-outlined" data-weight="fill">download</span>
+          Download Report
         </button>
-        <button onClick={handleCompare} style={{ backgroundColor: 'transparent', border: '1px solid rgba(59,74,68,0.3)', color: '#46f1c5', fontFamily: '"Manrope", sans-serif', fontWeight: 600, padding: '1rem 1.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', transition: 'background-color 0.2s', fontSize: '1rem' }}
-           onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#161b2b'}
-           onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-        >
-          <span className="material-icons" style={{ fontSize: '24px' }}>compare_arrows</span> Compare with Another Drug
+        <button type="button" onClick={handleCompare} className="ml-auto flex items-center gap-3 rounded-lg border border-outline-variant/30 bg-transparent px-5 py-4 font-headline font-semibold text-primary transition-colors hover:bg-surface-container-low md:ml-0 md:px-6">
+          <span className="material-symbols-outlined">compare_arrows</span>
+          Compare with Another Drug
         </button>
-        <button onClick={handle3D} style={{ backgroundColor: 'transparent', border: '1px solid rgba(59,74,68,0.3)', color: '#46f1c5', fontFamily: '"Manrope", sans-serif', fontWeight: 600, padding: '1rem 1.5rem', borderRadius: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', transition: 'background-color 0.2s', fontSize: '1rem' }}
-           onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#161b2b'}
-           onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-        >
-          <span className="material-icons" style={{ fontSize: '24px' }}>3d_rotation</span> View in 3D
+        <button type="button" onClick={handle3D} className="flex items-center gap-3 rounded-lg border border-outline-variant/30 bg-transparent px-5 py-4 font-headline font-semibold text-primary transition-colors hover:bg-surface-container-low md:px-6">
+          <span className="material-symbols-outlined">3d_rotation</span>
+          View in 3D
         </button>
       </div>
-
     </div>
-  )
+  );
 }

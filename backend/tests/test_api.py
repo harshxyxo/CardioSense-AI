@@ -77,10 +77,76 @@ def test_smote_and_performance():
     assert smote.status_code == 200
     assert "original_safe" in smote.json()
     assert smote.json()["minority_class"] == "safe"
+    assert "synthetic_safe" in smote.json()
 
     perf = client.get("/api/models/performance?split=test")
     assert perf.status_code == 200
     assert perf.json()["winner"] in ("rf", "xgboost", "transformer", None)
+
+    cv_perf = client.get("/api/models/performance?split=cv")
+    assert cv_perf.status_code == 200
+    assert cv_perf.json()["models"]["transformer"]["status"] == "unavailable"
+    assert cv_perf.json()["models"]["transformer"]["metrics"] is None
+
+
+def test_cv_metrics_do_not_fall_back_to_test(monkeypatch):
+    from routes import models as models_routes
+
+    metrics = {
+        "rf": {
+            "cv": {"roc_auc": 0.9},
+            "test": {"roc_auc": 0.8},
+            "variants": {"SMOTE": {"test": {"roc_auc": 0.7}}},
+        },
+        "transformer": {"test": {"roc_auc": 0.82}},
+    }
+    monkeypatch.setattr(models_routes, "_load_metrics", lambda: metrics)
+
+    response = client.get("/api/models/performance?split=cv")
+    assert response.status_code == 200
+    models = response.json()["models"]
+    assert models["rf"]["metrics"] == {"roc_auc": 0.9}
+    assert models["transformer"]["status"] == "unavailable"
+    assert models["transformer"]["metrics"] is None
+
+    variant_response = client.get("/api/models/performance?split=cv&variant=SMOTE")
+    assert variant_response.status_code == 200
+    assert variant_response.json()["models"]["rf"]["status"] == "unavailable"
+
+
+def test_unavailable_transformer_returns_503_and_health_reason(monkeypatch):
+    from ml.predictor import predictor
+
+    reason = "Transformer dependencies unavailable: ModuleNotFoundError: No module named 'transformers'"
+    monkeypatch.setattr(predictor, "transformer_ready", False)
+    monkeypatch.setattr(predictor, "transformer_unavailable_reason", reason)
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["models"]["transformer"] is False
+    assert health.json()["model_errors"]["transformer"] == reason
+
+    response = client.post(
+        "/api/predict",
+        json={"smiles": "CC(=O)Oc1ccccc1C(=O)O", "model": "transformer"},
+    )
+    assert response.status_code == 503
+    assert reason in response.json()["detail"]
+
+
+def test_transformer_import_error_returns_503(monkeypatch):
+    from ml.predictor import predictor
+
+    def raise_missing_dependency(**kwargs):
+        raise ModuleNotFoundError("No module named 'transformers'")
+
+    monkeypatch.setattr(predictor, "predict", raise_missing_dependency)
+    response = client.post(
+        "/api/predict",
+        json={"smiles": "CC(=O)Oc1ccccc1C(=O)O", "model": "transformer"},
+    )
+    assert response.status_code == 503
+    assert "dependencies are unavailable" in response.json()["detail"]
 
 
 def test_health_predictions_persistence_and_export():

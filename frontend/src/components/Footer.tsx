@@ -1,16 +1,34 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
+const links = [
+  ['Terms of Service', '/terms'],
+  ['Privacy Policy', '/privacy'],
+  ['Methodology', '/about'],
+  ['Documentation', '/docs'],
+] as const;
+
 export default function Footer() {
   return (
-    <footer style={{marginTop:'auto',width:'100%',borderTop:'1px solid rgba(59,74,68,.2)',padding:'20px 32px',display:'flex',justifyContent:'space-between',gap:24,flexWrap:'wrap',boxSizing:'border-box',color:'#85948d',fontSize:12}}>
-      <div><strong style={{color:'#fff'}}>CardioSense AI</strong><div>© {new Date().getFullYear()} CardioSense AI. Academic research project.</div><div>For research use only. Not medical advice.</div></div>
-      <nav style={{display:'flex',gap:24,alignItems:'center',flexWrap:'wrap'}}>
-        <Link to="/terms" style={{color:'#bacac2',textDecoration:'none'}}>Terms of Service</Link>
-        <Link to="/privacy" style={{color:'#bacac2',textDecoration:'none'}}>Privacy Policy</Link>
-        <Link to="/about" style={{color:'#bacac2',textDecoration:'none'}}>Methodology</Link>
-        <Link to="/docs" style={{color:'#bacac2',textDecoration:'none'}}>Documentation</Link>
-      </nav>
+    <footer className="relative z-10 mt-auto w-full border-t border-[#3b4a44]/15 bg-[#090e1c] py-16">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-8 px-8 text-center md:flex-row md:px-12 md:text-left">
+        <div className="font-body text-lg font-bold text-white opacity-80">CardioSense AI</div>
+        <div className="font-body text-xs tracking-wide text-slate-500">
+          © {new Date().getFullYear()} CardioSense AI. Academic research project.
+          <div className="mt-1">For research use only. Not medical advice.</div>
+        </div>
+        <nav aria-label="Footer navigation" className="flex flex-wrap justify-center gap-6">
+          {links.map(([label, path]) => (
+            <Link
+              key={path}
+              to={path}
+              className="font-body text-xs tracking-wide text-slate-500 opacity-70 transition-colors hover:text-white hover:opacity-100"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }

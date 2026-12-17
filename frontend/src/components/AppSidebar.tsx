@@ -3,48 +3,89 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import apiClient from '../api/client';
 
 const items = [
-  ['Overview', '/dashboard/performance', 'dashboard'],
+  ['Overview', '/dashboard/performance', 'query_stats'],
   ['Predictive Analytics', '/predict', 'science'],
   ['Chemical Mapping', '/viewer', 'hub'],
-  ['Simulations', '/dashboard/smote', 'balance'],
+  ['Simulations', '/dashboard/smote', 'tune'],
   ['Safety Checker', '/interaction', 'warning'],
   ['Datasets', '/explore', 'database'],
-  ['Batch Screening', '/batch', 'format_list_bulleted'],
+  ['Batch Screening', '/batch', 'table_view'],
 ] as const;
 
 export default function AppSidebar() {
-  const loc = useLocation();
+  const location = useLocation();
   const navigate = useNavigate();
   const [status, setStatus] = useState('Models: loading...');
 
   useEffect(() => {
     apiClient.get('/api/health').then(({ data }) => {
-      const m = data?.models && typeof data.models === 'object' ? data.models : {};
-      setStatus(`Models: RF ${m.rf ? '✓' : '✗'} XGB ${m.xgboost ? '✓' : '✗'} Transformer ${m.transformer ? '✓' : '✗'}`);
+      const models = data?.models;
+      if (!models || typeof models !== 'object') {
+        setStatus('Models: status unavailable');
+        return;
+      }
+      setStatus(`Models: RF ${models.rf ? '✓' : '✗'} XGB ${models.xgboost ? '✓' : '✗'} Transformer ${models.transformer ? '✓' : '✗'}`);
     }).catch(() => setStatus('Models: status unavailable'));
   }, []);
 
-  const active = (path: string) => loc.pathname === path || (path === '/predict' && loc.pathname === '/predict');
+  const isActive = (path: string) => location.pathname === path;
+
   return (
-    <aside style={{ width: 256, borderRight: '1px solid rgba(59,74,68,.2)', background:'#090e1c', display:'flex', flexDirection:'column', flexShrink:0, height:'100vh', boxSizing:'border-box' }}>
-      <div style={{padding:'20px 24px 16px'}}>
-        <div style={{display:'flex',alignItems:'center',gap:8}}>
-          <div style={{width:32,height:32,borderRadius:'50%',background:'#00d4aa',color:'#00382b',display:'grid',placeItems:'center',fontWeight:'bold'}}>C</div>
-          <strong>CardioSense AI</strong>
+    <aside className="hidden h-screen w-64 shrink-0 flex-col border-r border-[#3b4a44]/15 bg-[#090e1c] py-6 antialiased md:flex">
+      <div className="mb-8 flex items-center gap-3 px-6">
+        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-outline-variant/30 bg-surface-container-highest text-xl font-black text-primary">
+          C
         </div>
-        <div style={{fontSize:11,color:'#85948d',marginTop:8}}>{status}</div>
+        <div className="min-w-0">
+          <h1 className="font-headline text-lg font-black tracking-tight text-primary">CardioSense AI</h1>
+          <p className="mt-1 text-xs text-on-surface-variant">{status}</p>
+        </div>
       </div>
-      <button onClick={() => navigate('/predict')} style={{margin:'0 16px 16px',padding:'8px',border:'1px solid #00d4aa',borderRadius:4,color:'#00d4aa',background:'transparent',cursor:'pointer'}}>+ NEW ANALYSIS</button>
-      <nav style={{flex:1}}>
-        {items.map(([label,path,icon]) => (
-          <Link key={path} to={path} style={{display:'flex',alignItems:'center',gap:10,padding:'9px 16px',textDecoration:'none',color:active(path)?'#00d4aa':'#bacac2',borderLeft:active(path)?'3px solid #00d4aa':'3px solid transparent',background:active(path)?'rgba(0,212,170,.05)':'transparent',boxSizing:'border-box'}}>
-            <span className="material-icons" style={{fontSize:18}}>{icon}</span><span style={{fontSize:14}}>{label}</span>
+
+      <div className="mb-8 px-6">
+        <button
+          type="button"
+          onClick={() => navigate('/predict')}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-br from-primary to-primary-container px-4 py-3 font-label font-bold text-on-primary transition-opacity hover:opacity-90"
+        >
+          <span className="material-symbols-outlined text-lg">add</span>
+          New Analysis
+        </button>
+      </div>
+
+      <nav aria-label="Dashboard navigation" className="flex flex-1 flex-col gap-1">
+        {items.map(([label, path, icon]) => (
+          <Link
+            key={path}
+            to={path}
+            aria-current={isActive(path) ? 'page' : undefined}
+            className={`flex items-center gap-3 py-3 pl-6 pr-4 font-body text-sm transition-all duration-200 ease-in-out ${
+              isActive(path)
+                ? 'border-l-4 border-primary bg-gradient-to-r from-primary/10 to-transparent font-bold text-primary'
+                : 'border-l-4 border-transparent text-slate-500 hover:bg-[#161b2b] hover:text-primary'
+            }`}
+          >
+            <span className="material-symbols-outlined text-xl">{icon}</span>
+            <span>{label}</span>
           </Link>
         ))}
       </nav>
-      <div style={{borderTop:'1px solid rgba(59,74,68,.2)',padding:16,fontSize:12}}>
-        <Link to="/docs#support" style={{display:'block',color:'#85948d',textDecoration:'none',marginBottom:8}}>SUPPORT</Link>
-        <Link to="/docs" style={{display:'block',color:'#85948d',textDecoration:'none'}}>DOCUMENTATION</Link>
+
+      <div className="mt-auto flex flex-col gap-1 border-t border-[#3b4a44]/15 pt-4">
+        <Link
+          to="/docs#support"
+          className="flex items-center gap-3 py-3 pl-6 pr-4 font-body text-sm text-slate-500 transition-all duration-200 ease-in-out hover:bg-[#161b2b] hover:text-primary"
+        >
+          <span className="material-symbols-outlined text-xl">help_center</span>
+          Support
+        </Link>
+        <Link
+          to="/docs"
+          className="flex items-center gap-3 py-3 pl-6 pr-4 font-body text-sm text-slate-500 transition-all duration-200 ease-in-out hover:bg-[#161b2b] hover:text-primary"
+        >
+          <span className="material-symbols-outlined text-xl">menu_book</span>
+          Documentation
+        </Link>
       </div>
     </aside>
   );

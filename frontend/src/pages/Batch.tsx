@@ -1,240 +1,321 @@
-import React, { useState, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useDropzone } from 'react-dropzone'
-import apiClient from '../api/client'
+import React, { useCallback, useEffect, useState } from 'react';
+import { useDropzone } from 'react-dropzone';
+import { useNavigate } from 'react-router-dom';
+import apiClient from '../api/client';
+
+type BatchResult = {
+  drug_name: string;
+  smiles: string;
+  toxicity_label: 'CARDIOTOXIC' | 'SAFE' | string;
+  probability: number;
+  herg_risk_level: string;
+  ic50_nm: number | null;
+};
+
+type BatchError = {
+  row: number;
+  drug_name: string;
+  smiles: string;
+  error: string;
+};
+
+type BatchJob = {
+  status: string;
+  progress: number;
+  processed: number;
+  total: number;
+  results: BatchResult[];
+  errors: BatchError[];
+};
+
+function messageFromError(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
 
 export default function Batch() {
+  const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState(1);
   const [jobId, setJobId] = useState('');
-  const [results, setResults] = useState<any[]>([]);
+  const [job, setJob] = useState<BatchJob | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [flagged, setFlagged] = useState(false);
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
-    if (acceptedFiles.length > 0) {
-      setFile(acceptedFiles[0]);
-      setStep(2);
-      setErrorMsg(null);
-      const formData = new FormData();
-      formData.append('file', acceptedFiles[0]);
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    const acceptedFile = acceptedFiles[0];
+    if (!acceptedFile) return;
 
+    setFile(acceptedFile);
+    setJob(null);
+    setJobId('');
+    setErrorMsg(null);
+    setFlagged(false);
+    setStep(2);
+    const formData = new FormData();
+    formData.append('file', acceptedFile);
+
+    try {
       setStep(3);
-      apiClient
-        .post('/api/batch', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
-        .then((res) => {
-          const jid = res.data.job_id;
-          setJobId(jid);
-          const poll = setInterval(async () => {
-            try {
-              const statusRes = await apiClient.get(`/api/batch/${jid}`);
-              if (statusRes.data.status === 'completed') {
-                clearInterval(poll);
-                setResults(statusRes.data.results || []);
-                setStep(4);
-              }
-            } catch (err: any) {
-              clearInterval(poll);
-              setErrorMsg(err.message || 'Batch polling failed');
-            }
-          }, 1000);
-        })
-        .catch((err) => setErrorMsg(err.message || 'Batch upload failed'));
+      const { data } = await apiClient.post<{ job_id: string; total: number }>('/api/batch', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setJobId(data.job_id);
+      setJob({
+        status: 'processing',
+        progress: 0,
+        processed: 0,
+        total: data.total,
+        results: [],
+        errors: [],
+      });
+    } catch (requestError) {
+      setStep(1);
+      setErrorMsg(messageFromError(requestError, 'Batch upload failed.'));
     }
   }, []);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: {'text/csv': ['.csv']} });
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    onDrop,
+    accept: { 'text/csv': ['.csv'] },
+    multiple: false,
+    noClick: true,
+    onDropRejected: () => setErrorMsg('Choose a CSV file with a .csv extension.'),
+  });
 
-  const handleDownloadPDF = async () => {
-    if (!jobId) return;
+  useEffect(() => {
+    if (!jobId) return undefined;
+    let active = true;
+    let timer: number | undefined;
+
+    const pollJob = async () => {
+      try {
+        const { data } = await apiClient.get<BatchJob>(`/api/batch/${jobId}`);
+        if (!active) return;
+        setJob(data);
+        if (data.status === 'completed') {
+          setStep(4);
+        } else {
+          timer = window.setTimeout(pollJob, 1000);
+        }
+      } catch (requestError) {
+        if (active) setErrorMsg(messageFromError(requestError, 'Batch status check failed.'));
+      }
+    };
+
+    void pollJob();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  const downloadCsv = async () => {
+    if (!jobId || job?.status !== 'completed') return;
     try {
-      const response = await apiClient.get(`/api/batch/${jobId}/pdf`, { responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `Batch_Report_${jobId}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-    } catch (e: any) {
-      setErrorMsg(e.message || 'PDF download failed');
+      const { data } = await apiClient.get(`/api/batch/${jobId}/csv`, { responseType: 'blob' });
+      saveBlob(data, `${jobId}.csv`);
+    } catch (requestError) {
+      setErrorMsg(messageFromError(requestError, 'CSV export failed.'));
     }
+  };
+
+  const downloadPdf = async () => {
+    if (!jobId || job?.status !== 'completed') return;
+    try {
+      const { data } = await apiClient.get(`/api/batch/${jobId}/pdf`, { responseType: 'blob' });
+      saveBlob(data, `Batch_Report_${jobId}.pdf`);
+    } catch (requestError) {
+      setErrorMsg(messageFromError(requestError, 'PDF download failed.'));
+    }
+  };
+
+  const reset = () => {
+    setFile(null);
+    setJob(null);
+    setJobId('');
+    setErrorMsg(null);
+    setFlagged(false);
+    setStep(1);
   };
 
   const steps = [
     { label: 'Upload', icon: 'check' },
     { label: 'Parse', icon: 'check' },
     { label: 'Predict', icon: 'memory' },
-    { label: 'Report', icon: 'summarize' }
+    { label: 'Report', icon: 'summarize' },
   ];
 
   return (
-    <div style={{ flex: 1, padding: '2.5rem 1rem 6rem', margin: '0 auto', maxWidth: '80rem', width: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-      
-      {/* Header */}
-      <div style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '1px solid rgba(59,74,68,0.2)', paddingBottom: '1rem' }}>
+    <div className="micro-grid relative z-10 mx-auto w-full max-w-7xl bg-surface px-6 pb-28 pt-8 text-on-surface md:px-8 md:pt-12">
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4 md:mb-12">
         <div>
-          <h1 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '2.25rem', fontWeight: 800, letterSpacing: '-0.025em', color: '#ffffff', margin: '0 0 0.5rem 0' }}>Batch Screening</h1>
-          <p style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', margin: 0 }}>Upload and process multiple compounds for hERG toxicity prediction.</p>
+          <h1 className="mb-2 font-headline text-3xl font-extrabold tracking-tight text-on-surface md:text-5xl">Batch Screening</h1>
+          <p className="font-body text-on-surface-variant">Upload and process multiple compounds for hERG toxicity prediction.</p>
         </div>
-      </div>
+        {jobId && <p className="font-mono text-xs text-on-surface-variant">Job: {jobId}</p>}
+      </header>
 
-      {step < 3 && (
-        <AnimatePresence>
-          <motion.section 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            style={{ marginBottom: '4rem' }}
-          >
-            <div {...getRootProps()} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', transition: 'border-color 0.2s', cursor: 'pointer', boxShadow: '0px 20px 40px rgba(40,223,181,0.02)', border: isDragActive ? '2px dashed #46f1c5' : '2px dashed rgba(70,241,197,0.3)' }} onMouseOver={(e:any) => { if(!isDragActive) e.currentTarget.style.borderColor = 'rgba(70,241,197,0.6)' }} onMouseOut={(e:any) => { if(!isDragActive) e.currentTarget.style.borderColor = 'rgba(70,241,197,0.3)' }}>
-              <input {...getInputProps()} />
-              <div style={{ width: '4rem', height: '4rem', borderRadius: '50%', backgroundColor: '#2f3445', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem', transition: 'transform 0.2s', boxShadow: '0px 10px 20px rgba(40,223,181,0.05)' }}>
-                 <span className="material-icons" style={{ fontSize: '1.875rem', color: '#46f1c5' }}>upload_file</span>
-              </div>
-              <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', margin: '0 0 0.5rem 0' }}>Drag & Drop CSV File</h3>
-              <p style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#bacac2', maxWidth: '28rem', margin: '0 0 1rem 0' }}>Or click to browse from your device.</p>
-              <p style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.75rem', color: '#00d4aa', textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: 'rgba(70,241,197,0.1)', padding: '0.375rem 0.75rem', borderRadius: '0.25rem', margin: 0 }}>Upload CSV with columns: Drug Name, SMILES. Max 5000 rows.</p>
-            </div>
-          </motion.section>
-        </AnimatePresence>
-      )}
-
-      {/* Stepper */}
-      <section style={{ marginBottom: '4rem', position: 'relative', marginTop: '2rem' }}>
-        <div style={{ position: 'absolute', top: '50%', left: 0, width: '100%', height: '0.125rem', backgroundColor: '#3b4a44', zIndex: -10, transform: 'translateY(-50%)', borderRadius: '9999px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', backgroundColor: '#46f1c5', transition: 'width 1s ease-in-out', width: `${(step / 4) * 100}%` }}></div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', maxWidth: '48rem', margin: '0 auto' }}>
-          {steps.map((s, idx) => {
-            const stepNum = idx + 1;
-            const isCompleted = step > stepNum;
-            const isActive = step === stepNum;
-            
-            return (
-              <div key={s.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', backgroundColor: '#090e1c', padding: '0.5rem 1rem 0 1rem', margin: '0 -1rem' }}>
-                {isCompleted ? (
-                   <div style={{ width: '2rem', height: '2rem', borderRadius: '50%', backgroundColor: '#46f1c5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.5rem', boxShadow: '0 0 15px rgba(70,241,197,0.3)' }}>
-                     <span className="material-icons" style={{ color: '#00382b', fontSize: '0.875rem', fontWeight: 'bold' }}>check</span>
-                   </div>
-                ) : isActive ? (
-                   <div style={{ width: '2rem', height: '2rem', borderRadius: '50%', backgroundColor: '#2f3445', border: '2px solid #46f1c5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.5rem', boxShadow: '0 0 20px rgba(70,241,197,0.2)' }}>
-                     <span className="material-icons" style={{ color: '#46f1c5', fontSize: '0.875rem' }}>{s.icon}</span>
-                   </div>
-                ) : (
-                   <div style={{ width: '2rem', height: '2rem', borderRadius: '50%', backgroundColor: '#2f3445', border: '2px solid rgba(133,148,141,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.5rem' }}>
-                     <span className="material-icons" style={{ color: '#85948d', fontSize: '0.875rem' }}>{s.icon}</span>
-                   </div>
-                )}
-                <span style={{ fontSize: '0.75rem', fontFamily: '"Inter", sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem', color: (isActive || isCompleted) ? '#46f1c5' : '#85948d', fontWeight: (isActive || isCompleted) ? 600 : 'normal' }}>{s.label}</span>
-                {isActive && s.label === 'Predict' && results.length > 0 && <span style={{ fontSize: '10px', color: '#00d4aa', fontFamily: 'monospace' }}>90%</span>}
-                {isActive && s.label === 'Predict' && results.length === 0 && <span style={{ fontSize: '10px', color: '#00d4aa', fontFamily: 'monospace' }}>Processing...</span>}
-              </div>
-            )
-          })}
+      <section aria-label="Upload a batch CSV" className="mb-12 md:mb-16">
+        <div
+          {...getRootProps()}
+          className={`group glass-panel flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+            isDragActive ? 'border-primary bg-primary/5' : 'border-primary/30 hover:border-primary/60'
+          }`}
+        >
+          <input {...getInputProps()} />
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-container-highest shadow-[0px_10px_20px_rgba(40,223,181,0.05)] transition-transform group-hover:scale-110">
+            <span className="material-symbols-outlined text-3xl text-primary">upload_file</span>
+          </div>
+          <h2 className="mb-2 font-headline text-xl font-bold text-on-surface">{isDragActive ? 'Drop your CSV file here' : 'Drag & Drop CSV File'}</h2>
+          <p className="mb-4 max-w-md font-body text-sm text-on-surface-variant">Or <button type="button" onClick={open} className="text-primary underline underline-offset-4">click to browse</button> from your device.</p>
+          <p className="font-label text-xs uppercase tracking-wider text-primary-fixed-dim">Upload CSV with columns: Drug Name, SMILES. Max 5000 rows.</p>
+          {file && <p className="mt-4 font-mono text-xs text-on-surface">{file.name}</p>}
         </div>
       </section>
 
-      {/* Main Section: Data Table */}
-      {step >= 3 && (
-        <motion.section 
-           initial={{ opacity: 0, y: 20 }}
-           animate={{ opacity: 1, y: 0 }}
-           style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', overflow: 'hidden', marginBottom: '2rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 20px 40px rgba(0,0,0,0.2)' }}
-        >
-          <div style={{ overflowX: 'auto', minHeight: '300px' }}>
-             <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
-               <thead>
-                 <tr style={{ backgroundColor: 'rgba(59,74,68,0.5)', borderBottom: '1px solid rgba(133,148,141,0.2)', fontSize: '0.75rem', fontFamily: '"Inter", sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#bacac2' }}>
-                   <th style={{ padding: '1rem', fontWeight: 600 }}>
-                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', cursor: 'pointer' }}>
-                       <span>Drug Name</span>
-                       <span className="material-icons" style={{ fontSize: '14px' }}>arrow_drop_down</span>
-                     </div>
-                   </th>
-                   <th style={{ padding: '1rem', fontWeight: 600, width: '25%' }}>SMILES</th>
-                   <th style={{ padding: '1rem', fontWeight: 600, textAlign: 'center' }}>Verdict</th>
-                   <th style={{ padding: '1rem', fontWeight: 600, textAlign: 'right' }}>Confidence</th>
-                   <th style={{ padding: '1rem', fontWeight: 600, textAlign: 'right' }}>hERG Risk</th>
-                   <th style={{ padding: '1rem', fontWeight: 600, textAlign: 'center' }}>Action</th>
-                 </tr>
-               </thead>
-               <tbody style={{ fontSize: '0.875rem', fontFamily: '"Inter", sans-serif' }}>
-                 
-                 <AnimatePresence>
-                   {results.length > 0 ? (
-                     results.map((r: any, idx) => {
-                       const isToxic = r.verdict === 'CARDIOTOXIC';
-                       return (
-                         <motion.tr 
-                           initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.05 }}
-                           key={idx} style={{ transition: 'background-color 0.2s', borderBottom: '1px solid rgba(133,148,141,0.1)' }} onMouseOver={(e:any) => e.currentTarget.style.backgroundColor='rgba(47, 52, 69, 0.3)'} onMouseOut={(e:any) => e.currentTarget.style.backgroundColor='transparent'}
-                         >
-                           <td style={{ padding: '1rem', fontWeight: 600, color: '#ffffff' }}>{r.drug_name}</td>
-                           <td style={{ padding: '1rem', fontFamily: 'monospace', fontSize: '0.75rem', color: '#bacac2', maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.smiles}>{r.smiles}</td>
-                           <td style={{ padding: '1rem', textAlign: 'center' }}>
-                              {isToxic ? (
-                                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0.125rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', fontWeight: 500, backgroundColor: 'rgba(255,180,171,0.2)', color: '#ffb4ab', border: '1px solid rgba(255,180,171,0.2)' }}>
-                                   <span style={{ width: '0.375rem', height: '0.375rem', borderRadius: '50%', backgroundColor: '#ffb4ab', marginRight: '0.375rem' }}></span>Cardiotoxic
-                                </span>
-                              ) : (
-                                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0.125rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', fontWeight: 500, backgroundColor: 'rgba(70,241,197,0.1)', color: '#46f1c5', border: '1px solid rgba(70,241,197,0.2)' }}>
-                                   <span style={{ width: '0.375rem', height: '0.375rem', borderRadius: '50%', backgroundColor: '#46f1c5', marginRight: '0.375rem' }}></span>Safe
-                                </span>
-                              )}
-                           </td>
-                           <td style={{ padding: '1rem', textAlign: 'right', fontFamily: 'monospace', color: '#bacac2' }}>{(r.confidence * 100).toFixed(1)}%</td>
-                           <td style={{ padding: '1rem', textAlign: 'right', fontFamily: 'monospace', color: r.herg_risk === 'HIGH' ? '#ffb4ab' : '#46f1c5' }}>{r.herg_risk}</td>
-                           <td style={{ padding: '1rem', textAlign: 'center' }}>
-                             <button style={{ color: '#85948d', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={(e:any) => e.currentTarget.style.color='#46f1c5'} onMouseOut={(e:any) => e.currentTarget.style.color='#85948d'}>
-                               <span className="material-icons" style={{ fontSize: '1.25rem' }}>visibility</span>
-                             </button>
-                           </td>
-                         </motion.tr>
-                       )
-                     })
-                   ) : (
-                     <tr>
-                        <td colSpan={6} style={{ padding: '4rem', textAlign: 'center', color: '#bacac2', fontFamily: '"Inter", sans-serif', height: '16rem' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                            <span className="material-icons" style={{ fontSize: '2.5rem', color: 'rgba(70,241,197,0.5)', marginBottom: '1rem' }}>hourglass_empty</span>
-                            Processing your batch...
-                          </div>
-                        </td>
-                     </tr>
-                   )}
-                 </AnimatePresence>
+      {errorMsg && (
+        <div role="alert" className="mb-6 rounded-xl border border-error/30 bg-error/10 p-4 text-sm text-error">{errorMsg}</div>
+      )}
 
-               </tbody>
-             </table>
-          </div>
-          
-          {/* Batch results pagination */}
-          {results.length > 0 && (
-            <div style={{ padding: '1rem', borderTop: '1px solid rgba(133,148,141,0.1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(22, 27, 43, 0.5)' }}>
-              <span style={{ fontSize: '0.75rem', color: '#bacac2' }}>Showing 1-{results.length} of {results.length} records</span>
-              <div style={{ display: 'flex', gap: '0.25rem' }}>
-                <button style={{ width: '2rem', height: '2rem', borderRadius: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#46f1c5', color: '#00382b', fontWeight: 'bold', fontSize: '0.875rem', border: 'none', cursor: 'pointer' }}>1</button>
+      <section aria-label="Batch processing progress" className="relative mb-12 md:mb-16">
+        <div className="absolute left-0 top-1/2 -z-10 h-0.5 w-full -translate-y-1/2 overflow-hidden rounded-full bg-surface-container-high">
+          <div className="h-full bg-primary transition-all duration-500" style={{ width: `${job?.progress ?? (step === 1 ? 0 : step === 2 ? 10 : step === 3 ? 62 : 100)}%` }} />
+        </div>
+        <div className="mx-auto flex w-full max-w-3xl justify-between">
+          {steps.map((item, index) => {
+            const stepNumber = index + 1;
+            const complete = step > stepNumber;
+            const active = step === stepNumber;
+            return (
+              <div className="flex flex-col items-center bg-surface px-2 sm:px-4" key={item.label}>
+                <div className={`mb-2 flex h-8 w-8 items-center justify-center rounded-full ${
+                  complete ? 'bg-primary text-on-primary shadow-[0_0_15px_rgba(70,241,197,0.3)]'
+                    : active ? 'border-2 border-primary bg-surface-container-highest text-primary shadow-[0_0_20px_rgba(70,241,197,0.2)]'
+                      : 'border-2 border-outline-variant/30 bg-surface-container-highest text-outline'
+                }`}>
+                  <span className={`material-symbols-outlined text-sm ${active && step === 3 ? 'animate-pulse' : ''}`}>{complete ? 'check' : item.icon}</span>
+                </div>
+                <span className={`font-label text-[10px] uppercase tracking-wider sm:text-xs ${complete || active ? 'font-semibold text-primary' : 'text-outline'}`}>{item.label}</span>
+                {active && step === 3 && (
+                  <span className="mt-1 font-mono text-[10px] text-primary-fixed-dim">
+                    {job ? `${job.progress}%` : 'Starting…'}
+                  </span>
+                )}
               </div>
-            </div>
+            );
+          })}
+        </div>
+        {job && step === 3 && (
+          <p className="mt-6 text-center font-mono text-xs text-on-surface-variant" role="status">
+            Processing {job.processed} of {job.total} compounds
+          </p>
+        )}
+      </section>
+
+      <section aria-label="Batch prediction results" className="glass-panel mb-8 overflow-hidden rounded-xl">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-outline-variant/20 bg-surface-container-high/50 font-label text-xs uppercase tracking-wider text-on-surface-variant">
+                <th scope="col" className="p-4 font-semibold">Drug Name</th>
+                <th scope="col" className="w-1/4 p-4 font-semibold">SMILES</th>
+                <th scope="col" className="p-4 text-center font-semibold">Verdict</th>
+                <th scope="col" className="p-4 text-right font-semibold">Confidence</th>
+                <th scope="col" className="p-4 text-right font-semibold">hERG Risk</th>
+                <th scope="col" className="p-4 text-center font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/10 font-body text-sm">
+              {job?.results.length ? job.results.map((result, index) => {
+                const isToxic = result.toxicity_label === 'CARDIOTOXIC';
+                const probability = Number(result.probability);
+                const confidence = Number.isFinite(probability) ? Math.max(probability, 1 - probability) : null;
+                return (
+                  <tr className="group transition-colors hover:bg-surface-container-highest/30" key={`${result.drug_name}-${index}`}>
+                    <td className="p-4 font-semibold text-on-surface">{result.drug_name}</td>
+                    <td className="max-w-[150px] truncate p-4 font-mono text-xs text-on-surface-variant" title={result.smiles}>{result.smiles}</td>
+                    <td className="p-4 text-center">
+                      <span className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${
+                        isToxic ? 'border-error/20 bg-error-container/20 text-error' : 'border-primary/20 bg-primary-container/10 text-primary'
+                      }`}>
+                        <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${isToxic ? 'bg-error' : 'bg-primary'}`} />
+                        {isToxic ? 'Cardiotoxic' : 'Safe'}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right font-mono">{confidence === null ? 'N/A' : `${(confidence * 100).toFixed(1)}%`}</td>
+                    <td className={`p-4 text-right font-mono ${result.herg_risk_level === 'HIGH' ? 'text-error' : 'text-primary'}`}>{result.herg_risk_level || 'N/A'}</td>
+                    <td className="p-4 text-center">
+                      <button type="button" aria-label={`View ${result.drug_name} in 3D`} onClick={() => navigate(`/viewer?smiles=${encodeURIComponent(result.smiles)}`, { state: { smiles: result.smiles } })} className="text-outline transition-colors hover:text-primary">
+                        <span className="material-symbols-outlined text-[20px]">visibility</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              }) : (
+                <tr>
+                  <td className="p-12 text-center text-on-surface-variant" colSpan={6}>
+                    {step === 3 ? 'Waiting for batch predictions…' : job?.errors.length ? 'No compounds were successfully predicted.' : 'Upload a CSV file to begin batch screening.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/10 bg-surface-container-low/50 p-4">
+          <span className="text-xs text-on-surface-variant">
+            {job?.status === 'completed' ? `Showing ${job.results.length} of ${job.total} compounds` : job ? `Processed ${job.processed} of ${job.total}` : 'No batch results yet'}
+          </span>
+          <span className="text-xs text-on-surface-variant">
+            {job?.errors.length ? `${job.errors.length} row${job.errors.length === 1 ? '' : 's'} failed` : job?.status === 'completed' ? 'All rows processed' : ''}
+          </span>
+        </div>
+      </section>
+
+      {!!job?.errors.length && (
+        <section aria-label="Rows that could not be processed" className="mb-8 rounded-xl border border-error/25 bg-error/5 p-5">
+          <h2 className="font-headline font-bold text-error">Rows needing attention</h2>
+          <ul className="mt-3 space-y-2 text-sm text-on-surface-variant">
+            {job.errors.map((item) => <li key={`${item.row}-${item.drug_name}`}>Row {item.row} · {item.drug_name}: {item.error}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {flagged && <p role="status" className="mb-4 text-right text-xs text-primary">This batch is flagged for review in this session.</p>}
+
+      <div className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-end border-t border-outline-variant/10 bg-surface-container-low/90 px-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] backdrop-blur-2xl md:left-64 md:px-8">
+        <div className="flex flex-wrap justify-end gap-2 sm:gap-4">
+          <button type="button" aria-pressed={flagged} onClick={() => setFlagged((current) => !current)} className="rounded-md px-3 py-2 font-label text-xs text-slate-300 transition-colors hover:text-white sm:px-6 sm:text-sm">
+            {flagged ? 'Unflag Batch' : 'Flag for Review'}
+          </button>
+          {job?.status === 'completed' ? (
+            <>
+              <button type="button" onClick={downloadCsv} className="flex items-center gap-2 rounded-md border border-primary/50 px-3 py-2 font-label text-xs font-semibold text-primary transition-colors hover:bg-primary/10 sm:px-6 sm:text-sm">
+                <span className="material-symbols-outlined text-sm">download</span>
+                Export CSV
+              </button>
+              <button type="button" onClick={downloadPdf} className="flex items-center gap-2 rounded-md bg-gradient-to-br from-primary to-primary-container px-3 py-2 font-label text-xs font-bold text-on-primary transition-all hover:brightness-110 sm:px-6 sm:text-sm">
+                <span className="material-symbols-outlined text-sm">picture_as_pdf</span>
+                Generate PDF Report
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={reset} disabled={!file && !jobId} className="rounded-md border border-outline-variant/30 px-3 py-2 font-label text-xs text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40 sm:px-6 sm:text-sm">
+              Start New Batch
+            </button>
           )}
-
-        </motion.section>
-      )}
-
-      {/* Action Bar */}
-      {step === 4 && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '0.5rem' }}>
-          <button style={{ backgroundColor: 'transparent', border: '1px solid rgba(133,148,141,0.3)', color: '#ffffff', fontFamily: '"Manrope", sans-serif', fontWeight: 600, padding: '0.5rem 1rem', borderRadius: '0.5rem', cursor: 'pointer', transition: 'background-color 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }} onMouseOver={(e:any) => e.currentTarget.style.backgroundColor='rgba(22, 27, 43, 1)'} onMouseOut={(e:any) => e.currentTarget.style.backgroundColor='transparent'}>
-            <span className="material-icons" style={{ fontSize: '0.875rem' }}>flag</span> Flag for Review
-          </button>
-          <button style={{ backgroundColor: 'transparent', border: '1px solid rgba(133,148,141,0.3)', color: '#ffffff', fontFamily: '"Manrope", sans-serif', fontWeight: 600, padding: '0.5rem 1rem', borderRadius: '0.5rem', cursor: 'pointer', transition: 'background-color 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }} onMouseOver={(e:any) => e.currentTarget.style.backgroundColor='rgba(22, 27, 43, 1)'} onMouseOut={(e:any) => e.currentTarget.style.backgroundColor='transparent'}>
-             <span className="material-icons" style={{ fontSize: '0.875rem' }}>download</span> Export CSV
-          </button>
-          <button onClick={handleDownloadPDF} style={{ background: 'linear-gradient(to bottom right, #46f1c5, #67ffdb)', color: '#00382b', fontFamily: '"Manrope", sans-serif', fontWeight: 'bold', padding: '0.5rem 1.25rem', borderRadius: '0.5rem', cursor: 'pointer', border: 'none', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', boxShadow: '0px 10px 20px rgba(40,223,181,0.2)' }}>
-            <span className="material-icons" style={{ fontSize: '0.875rem' }}>picture_as_pdf</span> Generate PDF Report
-          </button>
-        </motion.div>
-      )}
-
+        </div>
+      </div>
     </div>
-  )
+  );
 }

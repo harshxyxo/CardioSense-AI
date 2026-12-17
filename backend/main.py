@@ -109,6 +109,11 @@ def health():
             "xgboost": predictor.xgb_model is not None,
             "transformer": predictor.transformer_ready,
         },
+        "model_errors": (
+            {"transformer": predictor.transformer_unavailable_reason}
+            if not predictor.transformer_ready
+            else {}
+        ),
         "db": db_ok,
         "compounds": compounds,
     }

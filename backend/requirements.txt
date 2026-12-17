@@ -12,3 +12,7 @@ pillow>=10.0.0
 rdkit>=2022.9.5
 pydantic>=2.0.0
 python-multipart>=0.0.6
+
+xgboost==3.4.1
+torch==2.15.0
+transformers==5.27.1

@@ -1,146 +1,223 @@
-import React from 'react'
-import { motion } from 'framer-motion'
+import React, { useEffect, useState } from 'react';
+import apiClient from '../api/client';
+
+type ModelMetrics = {
+  status?: string;
+  metrics?: {
+    roc_auc?: number;
+    f1?: number;
+  };
+};
+
+type PerformanceResponse = {
+  models?: Record<string, ModelMetrics>;
+};
+
+const pipeline = [
+  {
+    icon: 'keyboard',
+    title: 'Input SMILES',
+    description: <>Ingestion of raw chemical notation.<br />Standardized string representation of molecular structure.</>,
+  },
+  {
+    icon: 'join_inner',
+    title: 'Molecular Featurization (RDKit)',
+    description: <>Converting strings to high-dimensional numerical descriptors.<br />Extraction of key physiochemical properties.</>,
+  },
+  {
+    icon: 'balance',
+    title: 'SMOTE Balancing',
+    description: <>Addressing class imbalance in underlying training distributions.<br />Synthetic minority over-sampling for robust decision boundaries.</>,
+  },
+  {
+    icon: 'memory',
+    title: 'Transformer Encoding',
+    description: <>Deep learning sequence modeling via multi-head self-attention.<br />Capturing complex spatial dependencies within the molecule.</>,
+    highlight: true,
+  },
+  {
+    icon: 'monitor_heart',
+    title: 'Cardiac Toxicity Prediction',
+    description: <>Final inference generation via feed-forward dense layers.<br />Binary classification of hERG liability risk.</>,
+  },
+  {
+    icon: 'visibility',
+    title: 'Attention Explanation',
+    description: <>Atom-level risk mapping for interpretability.<br />Visualizing substructures associated with the prediction.</>,
+  },
+];
 
 export default function About() {
+  const [models, setModels] = useState<Record<string, ModelMetrics> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiClient.get<PerformanceResponse>('/api/models/performance?split=test')
+      .then(({ data }) => {
+        if (active) setModels(data.models || {});
+      })
+      .catch((requestError: Error) => {
+        if (active) setError(requestError.message || 'Unable to load model metrics.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const testAucs = Object.values(models || {})
+    .filter((model) => model.status === 'trained' && typeof model.metrics?.roc_auc === 'number')
+    .map((model) => model.metrics!.roc_auc!);
+  const testF1s = Object.values(models || {})
+    .filter((model) => model.status === 'trained' && typeof model.metrics?.f1 === 'number')
+    .map((model) => model.metrics!.f1!);
+  const meanAuc = testAucs.length ? testAucs.reduce((sum, value) => sum + value, 0) / testAucs.length : null;
+  const meanF1 = testF1s.length ? testF1s.reduce((sum, value) => sum + value, 0) / testF1s.length : null;
+
   return (
-    <div style={{ flex: 1, padding: '2.5rem 1rem 6rem', margin: '0 auto', maxWidth: '80rem', width: '100%', display: 'flex', flexDirection: 'column', gap: '4rem', overflowX: 'hidden', boxSizing: 'border-box' }}>
-      
-      {/* Hero Section */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 5fr)', gap: '4rem', alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', paddingRight: '3rem' }}>
-          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.25rem 0.75rem', borderRadius: '9999px', border: '1px solid rgba(133,148,141,0.3)', backgroundColor: 'rgba(22, 27, 43, 0.5)', width: 'fit-content' }}>
-             <span style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: '#46f1c5', animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' }}></span>
-             <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: '#bacac2', fontWeight: 500, fontFamily: '"Inter", sans-serif' }}>Core Architecture</span>
-          </motion.div>
-          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} style={{ fontFamily: '"Manrope", sans-serif', fontSize: '3.75rem', fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 1.1, color: '#ffffff', margin: 0 }}>
-             Predictive Intelligence at the <span style={{ background: 'linear-gradient(to bottom right, #46f1c5, #1d9d83)', WebkitBackgroundClip: 'text', color: 'transparent' }}>Molecular Level</span>
-          </motion.h1>
-          <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} style={{ fontFamily: '"Inter", sans-serif', fontSize: '1.125rem', color: '#bacac2', lineHeight: 1.625, maxWidth: '42rem', margin: 0 }}>
-             Our methodology combines advanced sequence modeling with robust molecular featurization to deliver unprecedented accuracy in cardiac toxicity prediction, transforming clinical safety paradigms.
-          </motion.p>
-        </div>
-        <div style={{ position: 'relative' }}>
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '2rem', position: 'relative', overflow: 'hidden', height: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 20px 40px rgba(40,223,181,0.05)' }}>
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(70,241,197,0.1), rgba(22, 27, 43, 0.8), rgba(47, 52, 69, 0.9))' }}></div>
-            {/* Decorative overlay elements */}
-            <div style={{ position: 'absolute', top: '1rem', left: '1rem', fontSize: '0.75rem', color: 'rgba(70,241,197,0.7)', letterSpacing: '0.1em', textTransform: 'uppercase', fontFamily: '"Inter", sans-serif' }}>Target: hERG</div>
-            <div style={{ position: 'absolute', bottom: '1rem', right: '1rem', display: 'flex', gap: '0.25rem', alignItems: 'flex-end' }}>
-               <span style={{ display: 'block', width: '0.25rem', height: '1rem', backgroundColor: 'rgba(70,241,197,0.4)', borderRadius: '9999px' }}></span>
-               <span style={{ display: 'block', width: '0.25rem', height: '1.5rem', backgroundColor: 'rgba(70,241,197,0.6)', borderRadius: '9999px' }}></span>
-               <span style={{ display: 'block', width: '0.25rem', height: '0.75rem', backgroundColor: 'rgba(70,241,197,0.4)', borderRadius: '9999px' }}></span>
-               <span style={{ display: 'block', width: '0.25rem', height: '2rem', backgroundColor: '#46f1c5', borderRadius: '9999px' }}></span>
+    <div className="relative isolate overflow-hidden bg-surface text-on-surface selection:bg-primary-container selection:text-on-primary-container">
+      <div className="pointer-events-none fixed inset-0 z-0 grid-overlay" />
+      <div className="pointer-events-none fixed -left-[10%] -top-[10%] z-0 h-[40%] w-[40%] rounded-full bg-primary/5 blur-[120px]" />
+      <div className="pointer-events-none fixed -bottom-[10%] -right-[10%] z-0 h-[40%] w-[40%] rounded-full bg-tertiary-container/5 blur-[120px]" />
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl space-y-24 px-6 py-12 md:px-12">
+        <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+          <div className="space-y-8 lg:col-span-7 lg:pr-12">
+            <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant/30 bg-surface-container-low/50 px-3 py-1">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+              <span className="font-label text-xs font-medium uppercase tracking-widest text-on-surface-variant">Core Architecture</span>
             </div>
-            <span className="material-icons" style={{ fontSize: '4.5rem', color: 'rgba(70,241,197,0.8)', position: 'relative', zIndex: 10, animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' }}>science</span>
-          </motion.div>
-        </div>
-      </section>
+            <h1 className="font-headline text-5xl font-extrabold leading-[1.1] tracking-tighter text-on-surface md:text-6xl">
+              Predictive Intelligence at the <span className="bg-gradient-to-br from-primary to-primary-container bg-clip-text text-transparent">Molecular Level</span>
+            </h1>
+            <p className="max-w-2xl font-body text-lg leading-relaxed text-on-surface-variant">
+              Our methodology combines molecular featurization and sequence modeling to support research into cardiac toxicity prediction. Random Forest, XGBoost, and Transformer models are evaluated on a scaffold-split test set.
+            </p>
+            <p className="max-w-2xl rounded-xl border border-primary/20 bg-primary/5 p-4 font-body text-sm leading-relaxed text-on-surface-variant">
+              Models are comparable on the scaffold-split test set (approximately 0.82 ROC-AUC); the available evidence does not establish the Transformer as strictly best.
+            </p>
+          </div>
 
-      {/* Metrics Highlights */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '2.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 10px 30px rgba(0,0,0,0.2)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, right: 0, width: '8rem', height: '8rem', backgroundColor: 'rgba(70,241,197,0.1)', borderBottomLeftRadius: '100%', transition: 'transform 0.5s' }} className="hover-scale"></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '3rem', position: 'relative', zIndex: 10 }}>
-            <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.025em', margin: 0 }}>Predictive Accuracy</h3>
-            <span className="material-icons" style={{ color: '#46f1c5' }}>analytics</span>
+          <div className="relative lg:col-span-5">
+            <div className="group relative flex h-[400px] items-center justify-center overflow-hidden rounded-xl border border-outline-variant/20 bg-surface-container-low p-8 shadow-[0px_20px_40px_rgba(40,223,181,0.08)]">
+              <div className="absolute inset-0 bg-gradient-to-br from-surface-container-low/60 to-surface-container-highest/80" />
+              <svg aria-label="Decorative molecular network illustration" className="absolute inset-0 h-full w-full opacity-50 transition-transform duration-1000 group-hover:scale-105" role="img" viewBox="0 0 500 400">
+                <defs>
+                  <radialGradient id="molecule-glow">
+                    <stop offset="0%" stopColor="#46f1c5" stopOpacity=".45" />
+                    <stop offset="100%" stopColor="#46f1c5" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <circle cx="250" cy="200" r="155" fill="url(#molecule-glow)" />
+                <g fill="none" stroke="#46f1c5" strokeOpacity=".65" strokeWidth="2">
+                  <path d="M130 182 190 135l68 35 65-42 52 54-27 72-69 27-66-36-66 16z" />
+                  <path d="m190 135 23 110m45-75 41 111m24-153 25 126m-165-56 134-35m-68 70 95-51" />
+                </g>
+                <g fill="#46f1c5">
+                  <circle cx="130" cy="182" r="7" /><circle cx="190" cy="135" r="8" />
+                  <circle cx="258" cy="170" r="10" /><circle cx="323" cy="128" r="7" />
+                  <circle cx="375" cy="182" r="8" /><circle cx="348" cy="254" r="7" />
+                  <circle cx="279" cy="281" r="9" /><circle cx="213" cy="245" r="7" />
+                  <circle cx="147" cy="261" r="6" />
+                </g>
+              </svg>
+              <div className="absolute inset-0 bg-gradient-to-br from-surface-container-low/20 to-surface-container-highest/70" />
+              <span className="absolute left-4 top-4 font-label text-xs uppercase tracking-widest text-primary/80">Target: hERG</span>
+              <div aria-hidden="true" className="absolute bottom-4 right-4 flex items-end gap-1">
+                <span className="block h-4 w-1 rounded-full bg-primary/40" />
+                <span className="block h-6 w-1 rounded-full bg-primary/60" />
+                <span className="block h-3 w-1 rounded-full bg-primary/40" />
+                <span className="block h-8 w-1 rounded-full bg-primary" />
+              </div>
+              <span className="material-symbols-outlined relative z-10 text-7xl text-primary/80" data-weight="fill">science</span>
+            </div>
           </div>
-          <div style={{ position: 'relative', zIndex: 10 }}>
-            <div style={{ fontFamily: '"Manrope", sans-serif', fontSize: '4.5rem', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.05em', marginBottom: '0.5rem', lineHeight: 1 }}>0.91</div>
-            <div style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: '#46f1c5', fontWeight: 500 }}>ROC-AUC Score</div>
-          </div>
-        </motion.div>
-        
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '0.75rem', padding: '2.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden', borderTop: '1px solid rgba(206,193,248,0.2)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 10px 30px rgba(0,0,0,0.2)' }}>
-          <div style={{ position: 'absolute', top: 0, right: 0, width: '8rem', height: '8rem', backgroundColor: 'rgba(206,193,248,0.1)', borderBottomLeftRadius: '100%', transition: 'transform 0.5s' }} className="hover-scale"></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '3rem', position: 'relative', zIndex: 10 }}>
-            <h3 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.025em', margin: 0 }}>Model Reliability</h3>
-            <span className="material-icons" style={{ color: '#cec1f8' }}>troubleshoot</span>
-          </div>
-          <div style={{ position: 'relative', zIndex: 10 }}>
-            <div style={{ fontFamily: '"Manrope", sans-serif', fontSize: '4.5rem', fontWeight: 800, background: 'linear-gradient(to bottom right, #cec1f8, #b6a4f5)', WebkitBackgroundClip: 'text', color: 'transparent', letterSpacing: '-0.05em', marginBottom: '0.5rem', lineHeight: 1 }}>0.87</div>
-            <div style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: '#cec1f8', fontWeight: 500 }}>F1 Score</div>
-          </div>
-        </motion.div>
-      </section>
+        </section>
 
-      {/* Vertical Timeline: Pipeline */}
-      <section style={{ position: 'relative' }}>
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ marginBottom: '4rem' }}>
-          <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '2.25rem', fontWeight: 800, letterSpacing: '-0.05em', color: '#ffffff', marginBottom: '1rem', margin: '0 0 1rem 0' }}>Inference Pipeline</h2>
-          <p style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', maxWidth: '42rem', margin: 0 }}>A deterministic, multi-stage architecture designed for high-throughput clinical evaluation.</p>
-        </motion.div>
-        
-        <div style={{ position: 'relative', paddingLeft: '3rem', borderLeft: '1px solid rgba(133,148,141,0.3)', display: 'flex', flexDirection: 'column', gap: '4rem' }}>
-          {[
-            { icon: "keyboard", title: "Input SMILES", desc: "Ingestion of raw chemical notation. Standardized string representation of molecular structure." },
-            { icon: "join_inner", title: "Molecular Featurization (RDKit)", desc: "Converting strings to high-dimensional numerical descriptors. Extraction of key physiochemical properties." },
-            { icon: "balance", title: "SMOTE Balancing", desc: "Addressing class imbalance in underlying training distributions. Synthetic minority over-sampling for robust decision boundaries." },
-            { icon: "memory", title: "Transformer Encoding", desc: "Deep learning sequence modeling via multi-head self-attention. Capturing complex spatial dependencies within the molecule.", glow: true },
-            { icon: "monitor_heart", title: "Cardiac Toxicity Prediction", desc: "Final inference generation via feed-forward dense layers. Binary classification of hERG liability risk." },
-            { icon: "visibility", title: "Attention Explanation", desc: "Atom-level risk mapping for clinical interpretability. Visualizing substructures driving the toxicity prediction." }
-          ].map((step, idx) => (
-             <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: idx * 0.1 }} key={idx} style={{ position: 'relative', display: 'flex' }} className="timeline-item">
-                <div style={{ position: 'absolute', left: '-3.875rem', width: '1.5rem', height: '1.5rem', borderRadius: '50%', backgroundColor: '#090e1c', border: step.glow ? '2px solid #46f1c5' : '2px solid rgba(133,148,141,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: step.glow ? '0 0 10px rgba(70,241,197,0.5)' : 'none', top: '50%', transform: 'translateY(-50%)', transition: 'border-color 0.2s' }}>
-                   <div style={{ width: '0.5rem', height: '0.5rem', borderRadius: '50%', backgroundColor: step.glow ? '#46f1c5' : 'rgba(133,148,141,0.5)', transition: 'background-color 0.2s' }} className="timeline-dot"></div>
+        <section aria-label="Model performance highlights" className="grid grid-cols-1 gap-8 md:grid-cols-2">
+          <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/10 bg-surface-container-low p-8 md:p-10">
+            <div className="absolute right-0 top-0 h-32 w-32 rounded-bl-full bg-primary/5 transition-transform duration-500 group-hover:scale-110" />
+            <div className="relative z-10 mb-10 flex items-start justify-between">
+              <h2 className="font-headline text-xl font-bold tracking-tight text-on-surface">Mean Test ROC-AUC</h2>
+              <span className="material-symbols-outlined text-primary" data-weight="fill">analytics</span>
+            </div>
+            <div className="relative z-10">
+              <div className="mb-2 font-headline text-6xl font-extrabold tracking-tighter text-on-surface md:text-7xl">
+                {meanAuc === null ? '—' : meanAuc.toFixed(2)}
+              </div>
+              <div className="font-label text-sm font-medium uppercase tracking-widest text-primary">Scaffold-split test set</div>
+            </div>
+          </div>
+          <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/10 bg-surface-container-low p-8 md:p-10">
+            <div className="absolute right-0 top-0 h-32 w-32 rounded-bl-full bg-tertiary/5 transition-transform duration-500 group-hover:scale-110" />
+            <div className="relative z-10 mb-10 flex items-start justify-between">
+              <h2 className="font-headline text-xl font-bold tracking-tight text-on-surface">Mean Test F1</h2>
+              <span className="material-symbols-outlined text-tertiary-fixed-dim" data-weight="fill">troubleshoot</span>
+            </div>
+            <div className="relative z-10">
+              <div className="mb-2 bg-gradient-to-br from-tertiary-fixed to-tertiary bg-clip-text font-headline text-6xl font-extrabold tracking-tighter text-transparent md:text-7xl">
+                {meanF1 === null ? '—' : meanF1.toFixed(2)}
+              </div>
+              <div className="font-label text-sm font-medium uppercase tracking-widest text-tertiary-fixed-dim">Across trained models</div>
+            </div>
+          </div>
+          {error && <p role="alert" className="rounded-lg border border-error/30 bg-error/10 p-4 text-sm text-error md:col-span-2">{error}</p>}
+        </section>
+
+        <section aria-labelledby="pipeline-title" className="relative">
+          <header className="mb-12">
+            <h2 className="mb-4 font-headline text-3xl font-extrabold tracking-tighter text-on-surface md:text-4xl" id="pipeline-title">Inference Pipeline</h2>
+            <p className="max-w-2xl font-body text-on-surface-variant">A multi-stage architecture for high-throughput research evaluation.</p>
+          </header>
+          <div className="relative space-y-12 border-l border-outline-variant/30 pl-6 md:space-y-16 md:pl-12">
+            {pipeline.map((step) => (
+              <div className="group relative" key={step.title}>
+                <div className={`absolute -left-[29px] flex h-6 w-6 items-center justify-center rounded-full border-2 bg-surface transition-colors md:-left-[53px] ${
+                  step.highlight ? 'border-primary shadow-[0_0_10px_rgba(70,241,197,0.5)]' : 'border-outline-variant group-hover:border-primary'
+                }`}>
+                  <span className={`h-2 w-2 rounded-full ${step.highlight ? 'bg-primary' : 'bg-outline-variant group-hover:bg-primary'}`} />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '3rem' }}>
-                   <div style={{ width: '4rem', height: '4rem', borderRadius: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: step.glow ? '#2f3445' : '#161b2b', border: step.glow ? '1px solid rgba(70,241,197,0.3)' : '1px solid rgba(133,148,141,0.2)', boxShadow: step.glow ? '0 0 20px rgba(70,241,197,0.15)' : '0px 10px 20px rgba(0,0,0,0.2)' }}>
-                      <span className="material-icons" style={{ fontSize: '1.5rem', color: step.glow ? '#46f1c5' : '#85948d' }}>{step.icon}</span>
-                   </div>
-                   <div>
-                      <h4 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.5rem', margin: '0 0 0.5rem 0' }}>{step.title}</h4>
-                      <p style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#bacac2', lineHeight: 1.625, maxWidth: '32rem', margin: 0 }}>{step.desc}</p>
-                   </div>
+                <div className="flex flex-col items-start gap-6 md:flex-row md:items-center md:gap-12">
+                  <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border shadow-[0px_10px_20px_rgba(0,0,0,0.2)] ${
+                    step.highlight ? 'border-primary/30 bg-surface-container-highest' : 'border-outline-variant/20 bg-surface-container-high'
+                  }`}>
+                    <span className={`material-symbols-outlined text-2xl ${step.highlight ? 'text-primary' : 'text-on-surface-variant'}`} data-weight={step.highlight ? 'fill' : undefined}>{step.icon}</span>
+                  </div>
+                  <div>
+                    <h3 className="mb-2 font-headline text-xl font-bold text-on-surface">{step.title}</h3>
+                    <p className="font-body text-sm leading-relaxed text-on-surface-variant">{step.description}</p>
+                  </div>
                 </div>
-             </motion.div>
-          ))}
-        </div>
-      </section>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* Architecture Diagram */}
-      <motion.section initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ backgroundColor: 'rgba(22, 27, 43, 0.7)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderRadius: '1rem', padding: '4rem', borderTop: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)', boxShadow: '0px 20px 50px rgba(0,0,0,0.3)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <h2 style={{ fontFamily: '"Manrope", sans-serif', fontSize: '1.875rem', fontWeight: 800, color: '#ffffff', marginBottom: '1rem', margin: '0 0 1rem 0' }}>Transformer Block Architecture</h2>
-          <p style={{ fontFamily: '"Inter", sans-serif', color: '#bacac2', fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.1em', margin: 0 }}>Simplified Representation</p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem', maxWidth: '56rem', margin: '0 auto', flexWrap: 'wrap' }}>
-          {/* Input */}
-          <div style={{ backgroundColor: '#2f3445', padding: '1rem 1.5rem', borderRadius: '0.5rem', border: '1px solid rgba(133,148,141,0.3)', textAlign: 'center' }}>
-             <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#ffffff', fontWeight: 500 }}>Input Embeddings</span>
+        <section aria-labelledby="architecture-title" className="glass-panel rounded-2xl p-8 md:p-16">
+          <div className="mb-10 text-center md:mb-12">
+            <h2 className="mb-4 font-headline text-3xl font-extrabold tracking-tight text-on-surface" id="architecture-title">Transformer Block Architecture</h2>
+            <p className="font-body text-sm uppercase tracking-widest text-on-surface-variant">Simplified Representation</p>
           </div>
-          <span className="material-icons" style={{ color: '#85948d' }}>arrow_forward</span>
-          
-          {/* Multi-Head Attention */}
-          <div style={{ backgroundColor: 'rgba(22, 27, 43, 1)', padding: '1rem 1.5rem', borderRadius: '0.5rem', border: '1px solid rgba(70,241,197,0.3)', boxShadow: '0 0 15px rgba(70,241,197,0.1)', textAlign: 'center', position: 'relative' }}>
-             <div style={{ position: 'absolute', top: '-0.5rem', right: '-0.5rem', width: '1rem', height: '1rem', backgroundColor: '#46f1c5', borderRadius: '50%', filter: 'blur(2px)' }}></div>
-             <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#46f1c5', fontWeight: 500 }}>Multi-Head Attention</span>
+          <div className="mx-auto flex max-w-4xl flex-col items-center justify-center gap-4 md:flex-row md:gap-6">
+            <div className="w-full rounded-lg border border-outline-variant/30 bg-surface-container-highest px-6 py-4 text-center md:w-auto">
+              <span className="font-label text-sm font-medium text-on-surface">Input Embeddings</span>
+            </div>
+            <span className="material-symbols-outlined text-outline md:rotate-[-90deg]">arrow_downward</span>
+            <div className="relative w-full rounded-lg border border-primary/30 bg-surface-container-low px-6 py-4 text-center shadow-[0_0_15px_rgba(70,241,197,0.1)] md:w-auto">
+              <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-primary blur-[2px]" />
+              <span className="font-label text-sm font-medium text-primary">Multi-Head Attention</span>
+            </div>
+            <span className="material-symbols-outlined text-outline md:rotate-[-90deg]">arrow_downward</span>
+            <div className="w-full rounded-lg border border-outline-variant/30 bg-surface-container-highest px-6 py-4 text-center md:w-auto">
+              <span className="font-label text-sm font-medium text-on-surface">Feed Forward</span>
+            </div>
+            <span className="material-symbols-outlined text-outline md:rotate-[-90deg]">arrow_downward</span>
+            <div className="w-full rounded-lg border border-outline-variant/30 bg-surface-container-highest px-6 py-4 text-center md:w-auto">
+              <span className="font-label text-sm font-medium text-on-surface">Output Probabilities</span>
+            </div>
           </div>
-          <span className="material-icons" style={{ color: '#85948d' }}>arrow_forward</span>
-          
-          {/* Feed Forward */}
-          <div style={{ backgroundColor: '#2f3445', padding: '1rem 1.5rem', borderRadius: '0.5rem', border: '1px solid rgba(133,148,141,0.3)', textAlign: 'center' }}>
-             <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#ffffff', fontWeight: 500 }}>Feed Forward</span>
-          </div>
-          <span className="material-icons" style={{ color: '#85948d' }}>arrow_forward</span>
-          
-          {/* Output */}
-          <div style={{ backgroundColor: '#2f3445', padding: '1rem 1.5rem', borderRadius: '0.5rem', border: '1px solid rgba(133,148,141,0.3)', textAlign: 'center' }}>
-             <span style={{ fontFamily: '"Inter", sans-serif', fontSize: '0.875rem', color: '#ffffff', fontWeight: 500 }}>Output Probabilities</span>
-          </div>
-        </div>
-      </motion.section>
-
-      <style>{`
-         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: .5; }
-         }
-         .hover-scale { transform: scale(1); }
-         .hover-scale:hover { transform: scale(1.1); }
-         .timeline-item:hover .timeline-dot { background-color: #46f1c5 !important; }
-         @media (max-width: 768px) {
-           .material-icons.arrow_forward { transform: rotate(90deg); }
-         }
-      `}</style>
+        </section>
+      </div>
     </div>
-  )
+  );
 }
